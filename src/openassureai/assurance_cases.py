@@ -11,6 +11,7 @@ import numpy as np
 
 from .core import Attribution, frame, score
 from .regression import RegressionAttribution, ForecastAdapter, predict_value
+from .tables import align, category_columns, check_numbers, plain, set_column
 from .structured import (StructuredExplanation, OutputSpec, ExplanationBudget,
                          _integer, _checked_scorer)
 from .text import _tokens, _target
@@ -234,9 +235,11 @@ def tabular_ranking_case(explanation,adapter,observation,reference,*,budget=Expl
     ref=frame(reference,names)
     if len(ref)!=1 or list(ref.columns)!=names:
         raise ValueError("Tabular row/reference schema mismatch")
-    a=x.to_numpy(dtype=float); b=ref.to_numpy(dtype=float)
-    if not np.isfinite(a).all() or not np.isfinite(b).all(): raise ValueError("Tabular rows must be finite numeric values")
-    budget.check(len(names),a.nbytes+b.nbytes)
+    words=category_columns(x,ref)
+    if words: ref,=align(x,ref)
+    for row in (x,ref): check_numbers(row,words)
+    budget.check(len(names),int(x.memory_usage(index=False,deep=True).sum()+ref.memory_usage(index=False,deep=True).sum())
+                 if words else 16*len(names))
     # Copy independently, preserving the observed column dtypes.
     x=x.copy(deep=True); ref=ref.copy(deep=True)
     if isinstance(explanation,RegressionAttribution):
@@ -252,12 +255,12 @@ def tabular_ranking_case(explanation,adapter,observation,reference,*,budget=Expl
         row=x.copy(deep=True)
         for name in removed:
             # Assignment as a column handles a floating reference for integer data.
-            row[name]=ref[name].iloc[0]
+            set_column(row,name,ref[name].iloc[0])
         return predict(row)
     # Record hash, not raw background/customer values. Numeric shape and order
     # included because feature identity is consequential to intervention policy.
     values=[ref[n].iloc[0] for n in names]
-    values=[v.item() if isinstance(v,np.generic) else v for v in values]
+    values=[plain(v) for v in values]
     policy={"kind":"single_tabular_reference","sha256_ordered_values":hashlib.sha256(json.dumps(values,allow_nan=False,separators=(",",":")).encode()).hexdigest()}
     return RankingCase(modality,explanation.method,target,scale,explanation.prediction,explanation.values,evaluate,policy,
                        context={"feature_order":names,"dtypes":[str(t) for t in x.dtypes],"reference_dtypes":[str(t) for t in ref.dtypes]})

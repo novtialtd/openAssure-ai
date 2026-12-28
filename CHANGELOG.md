@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Tables can now hold words and missing values. This covers SHAP, the exact method, interactions, regression, global sensitivity, what-if search, quality tests, `TabularBinding` and the local API. LIME accepts words, but not missing numbers.
+- `TabularBinding` takes `categories` and `allow_missing`. `describe()` lists each column's kind and choices.
+- `stability` changes only numeric values that are present, and says so when there are none.
+- SHAP no longer prints a progress bar.
+- Results and identities for tables that hold only numbers are unchanged.
+
 ## 2.0.0rc15
 
 - Renamed from OpenXAI Kit to OpenAssure AI. Import `openassureai` instead of `openxai_kit`.

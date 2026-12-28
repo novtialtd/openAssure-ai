@@ -12,10 +12,15 @@ from . import (Attribution, score, shap_interactions, shap_explain, lime_explain
                 MonitoringContract, capture_observation, audit_ranking,
                 optimize_counterfactuals, DomainConstraints, build_report)
 from .monitoring import digest, _label, _integer
+from .tables import category_columns, check_numbers, is_missing, plain
 from .reports import _plain
 
 class TabularBinding:
-    """Bounded numeric tabular classifier or regressor (including Torch adapters).
+    """Bounded tabular classifier or regressor (including Torch adapters).
+
+    Columns are numbers or words. A word column accepts the words found in the
+    background, plus any listed in ``categories={"job": [...]}``. A column accepts
+    missing values when the background has one, or when named in ``allow_missing``.
 
     Models, background, reference, targets, constraints and method choices are
     trusted server configuration. A version must identify an immutable deployed model.
@@ -23,7 +28,7 @@ class TabularBinding:
     def __init__(self, model_id, version, adapter, background, *, targets,
                  task="classification", methods=("exact",), reference=None,
                  constraints=None, domain=None, explanation_version="v1",
-                 audit_config=AuditConfig(random_trials=3)):
+                 audit_config=AuditConfig(random_trials=3), categories=None, allow_missing=()):
         self.model_id = _label(model_id, "model_id", 128)
         self.version = _label(version, "version", 128)
         if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}",v) for v in (self.model_id,self.version)):
@@ -33,15 +38,13 @@ class TabularBinding:
             raise ValueError("Unsupported task")
         self.task, self.adapter = task, adapter
         if not isinstance(background, pd.DataFrame) or not 1 <= len(background) <= 200:
-            raise ValueError("Background must contain 1–200 trusted numeric rows")
+            raise ValueError("Background must contain 1–200 trusted rows")
         self.features = tuple(background.columns)
         if not 1 <= len(self.features) <= 32 or len(set(self.features)) != len(self.features):
             raise ValueError("Expected 1–32 unique feature names")
         for name in self.features:
             _label(name, "feature", 128)
-        self.background = background.astype(float).copy(deep=True)
-        if not np.isfinite(self.background.to_numpy()).all():
-            raise ValueError("Nonfinite background")
+        self._read_columns(background, categories or {}, tuple(allow_missing))
         if reference is not None and not isinstance(reference,dict):
             if not isinstance(reference,pd.DataFrame) or len(reference)!=1 or not reference.columns.is_unique:
                 raise ValueError("Intervention reference must contain one row")
@@ -58,23 +61,79 @@ class TabularBinding:
             raise ValueError("Unsupported method for model")
         if "exact" in self.methods and len(self.features) > 8:
             raise ValueError("Exact service explanations capped at 8 features")
+        if "lime" in self.methods and any(name not in self.choices for name in self.missing):
+            raise ValueError("LIME cannot explain missing numbers; register exact or shap")
         if constraints is not None and not isinstance(constraints, DomainConstraints):
             raise TypeError("Constraints must be registered DomainConstraints")
+        if constraints is not None:
+            for name, choices in self.choices.items():
+                if name in constraints.bounds or name in constraints.integer:
+                    raise ValueError("Use categorical choices for word columns")
+                if any(not self._known(name, v) for v in constraints.categorical.get(name, ())):
+                    raise ValueError("Constraint uses a category that is not registered")
         self.constraints, self.domain = constraints, domain
         if not isinstance(audit_config, AuditConfig):
             raise TypeError("Expected AuditConfig")
         self.audit_config = audit_config
         self.lock = threading.RLock()
         # Include the actual exact/SHAP/LIME background in the alignment identity.
-        self.alignment_version = digest({"version": self.explanation_version,
-            "background": self.background.to_numpy().tolist(), "features": self.features})
+        identity = {"version": self.explanation_version, "features": self.features,
+            "background": [[plain(v) for v in row] for row in self.background.to_numpy().tolist()]}
+        if self.choices or self.missing:
+            identity["columns"] = self._columns()
+        self.alignment_version = digest(identity)
+
+    def _read_columns(self, background, categories, allow_missing):
+        words = category_columns(background)
+        if not isinstance(categories, dict) or not set(categories) <= set(words):
+            raise ValueError("Categories must name word columns in the background")
+        if not set(allow_missing) <= set(self.features):
+            raise ValueError("allow_missing must name background columns")
+        check_numbers(background, words)
+        self.background = background.astype(dict.fromkeys((f for f in self.features if f not in words), float)).copy(deep=True)
+        self.missing = {f for f in self.features if f in allow_missing or any(map(is_missing, self.background[f]))}
+        self.choices = {}
+        for name in words:
+            dtype = self.background[name].dtype
+            values = list(dtype.categories) if isinstance(dtype, pd.CategoricalDtype) else list(self.background[name])
+            values = [plain(v) for v in [*values, *categories.get(name, ())] if not is_missing(v)]
+            unique = {(type(v).__name__, v): v for v in values}
+            if any(type(v) not in (str,int,float) or (type(v) is str and len(v) > 128) for v in values):
+                raise ValueError("Categories must be words of at most 128 characters, or numbers")
+            if not 1 <= len(unique) <= 200:
+                raise ValueError("Expected 1–200 categories in a word column")
+            if isinstance(dtype, pd.CategoricalDtype) and any(v not in dtype.categories for v in values):
+                raise ValueError("The background column type does not include every category")
+            self.choices[name] = tuple(unique[k] for k in sorted(unique))
+
+    def _known(self, name, value):
+        return any(type(c) is type(value) and c == value for c in self.choices[name])
+
+    def _columns(self):
+        return [{"name": f, "kind": "category" if f in self.choices else "number",
+                 "choices": list(self.choices[f]) if f in self.choices else None,
+                 "missing": f in self.missing} for f in self.features]
 
     def _frame(self, values):
         if not isinstance(values, dict) or set(values) != set(self.features):
             raise ValueError("Feature schema mismatch")
-        if any(type(v) not in (float,int) or not math.isfinite(v) for v in values.values()):
-            raise ValueError("Features must be finite numbers")
-        return pd.DataFrame([[float(values[k]) for k in self.features]],columns=self.features)
+        row = {}
+        for name in self.features:
+            value, dtype = values[name], self.background[name].dtype
+            if is_missing(value):
+                if name not in self.missing:
+                    raise ValueError("Missing value in a column that does not accept one")
+                # Reuse the background's own marker; encoders treat None and NaN as different.
+                value = next((v for v in self.background[name] if is_missing(v)), np.nan)
+            elif name in self.choices:
+                if not self._known(name, value):
+                    raise ValueError("Unknown category")
+            elif type(value) not in (float,int) or not math.isfinite(value):
+                raise ValueError("Features must be finite numbers")
+            else:
+                value = float(value)
+            row[name] = pd.Series([value], dtype=dtype)
+        return pd.DataFrame(row, columns=self.features)
 
     def _target(self, target):
         if type(target) not in (str,int) or not any(type(t) == type(target) and t == target for t in self.targets):
@@ -84,7 +143,8 @@ class TabularBinding:
         return {"model_id": self.model_id,"version": self.version,"task": self.task,
                 "features": list(self.features),"targets": list(self.targets),"methods": list(self.methods),
                 "counterfactuals": self.constraints is not None and self.task == "classification",
-                "global_importance": self.task == "classification"}
+                "global_importance": self.task == "classification",
+                "columns": self._columns()}
 
     def _explain(self, row, target, method):
         self._target(target)

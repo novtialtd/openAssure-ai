@@ -10,6 +10,7 @@ import math
 import numpy as np
 import pandas as pd
 from .core import Attribution, frame, score
+from .tables import align, category_columns, check_numbers, is_missing, set_column
 
 
 @dataclass(frozen=True)
@@ -42,9 +43,7 @@ def _matched_observation(observation, names):
     x = frame(observation)
     if len(x) != 1 or list(x.columns) != list(names):
         raise ValueError("Expected exactly one observation with attribution feature order")
-    values = x.to_numpy(dtype=float)
-    if not np.isfinite(values).all():
-        raise ValueError("Observation must contain finite numeric values")
+    check_numbers(x, category_columns(x))
     return x
 
 
@@ -94,7 +93,7 @@ def deletion_faithfulness(adapter, observation, attribution: Attribution, refere
     vals = _validated_attribution(attribution)
     names = list(attribution.values)
     x = _matched_observation(observation, names)
-    ref = _matched_observation(reference, names)
+    ref, = align(x, _matched_observation(reference, names))
     n = len(names)
     if steps is None:
         steps = n
@@ -106,7 +105,7 @@ def deletion_faithfulness(adapter, observation, attribution: Attribution, refere
     deltas = []
     for idx in ranking[:steps]:
         name = names[int(idx)]
-        modified.loc[:, name] = ref[name].iloc[0]
+        set_column(modified, name, ref[name].iloc[0])
         deltas.append(base - float(score(adapter, modified, attribution.target)[0]))
     return Metric("deletion_faithfulness", float(np.mean(deltas)), "measured", {"steps": steps, "trajectory": [float(z) for z in deltas], "reference": "user-supplied observation", "units": "target probability", "higher_is_not_always_better": True})
 
@@ -116,7 +115,7 @@ def stability(adapter, observation, attribution: Attribution, explain: Callable[
 
     If the prediction changes materially, this is not a pure explanation-stability
     measure; prediction shifts are returned for inspection. Only mutable numeric
-    features are perturbed. A zero-vector comparison returns 1 only when both
+    features are perturbed; words and missing values stay as they are. A zero-vector comparison returns 1 only when both
     vectors are zero; otherwise 0.
     """
     original = _validated_attribution(attribution)
@@ -129,6 +128,13 @@ def stability(adapter, observation, attribution: Attribution, explain: Callable[
     selected = list(names if mutable is None else mutable)
     if len(set(selected)) != len(selected) or not selected or any(name not in names for name in selected):
         raise ValueError("mutable must contain unique existing features")
+    words = category_columns(x)
+    fixed = [name for name in names if name in words or is_missing(x[name].iloc[0])]
+    if mutable is not None and any(name in fixed for name in selected):
+        raise ValueError("Only numeric features that are present can be perturbed")
+    selected = [name for name in selected if name not in fixed]
+    if not selected:
+        return Metric("stability", None, "not_applicable", {"reason": "no numeric feature to perturb"})
     rng = np.random.default_rng(seed)
     similarities, shifts = [], []
     orig_p = float(score(adapter, x, attribution.target)[0])

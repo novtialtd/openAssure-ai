@@ -19,9 +19,22 @@ model = TabularBinding(
 serve_studio([model], studio_path="studio.sqlite")
 ```
 
-`background_rows` is a DataFrame of 1 to 200 numeric rows. Exact explanations support up to
+`background_rows` is a DataFrame of 1 to 200 rows. Exact explanations support up to
 8 features. Add `"shap"` or `"lime"` to `methods` for up to 32. Pass `constraints` to enable
 the what-if simulator. Studio never loads uploaded model files.
+
+## Words and missing values
+
+Columns can hold words, such as a job title. The model then accepts the words found in
+`background_rows`. Add others with `categories={"job": ["pilot"]}`. A pandas `category`
+column brings its own full list. A word that is not registered is refused.
+
+A column accepts a missing value if `background_rows` has one there, or if you name it in
+`allow_missing=["income"]`. Do this only if your model handles missing values. In the API,
+send `null`.
+
+The Studio form and CSV box still take numbers only. Use the API or `model.explain(...)`
+for words and missing values.
 
 ## Saved work
 

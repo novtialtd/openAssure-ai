@@ -12,7 +12,7 @@ from fastapi import HTTPException, Request
 from pydantic import Field, StrictInt
 
 from ..core import score
-from .web import Explain, Global, Wire, Target
+from .web import Cell, Explain, Global, Wire, Target
 
 Title = Annotated[str, Field(min_length=1, max_length=96)]
 
@@ -35,7 +35,7 @@ class Snapshot(Named):
 class CohortRow(Wire):
     group: str = Field(min_length=1, max_length=64)
     outcome: StrictInt = Field(ge=0, le=1)
-    values: dict[str, float]
+    values: dict[str, Cell]
 
 
 class CohortRequest(Wire):

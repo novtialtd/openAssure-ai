@@ -8,7 +8,7 @@ import re
 import threading
 import time
 import uuid
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr
@@ -172,21 +172,26 @@ Target=StrictStr|StrictInt
 Number=StrictInt|StrictFloat
 
 
+# One input cell: a number, a word, or null for a missing value. The model binding
+# decides which of these each column accepts.
+Cell=StrictInt|StrictFloat|Annotated[StrictStr,Field(max_length=128)]|None
+
+
 class Explain(Wire):
-    values: dict[str,Number]
+    values: dict[str,Cell]
     target: Target
     method: Literal["exact","shap","lime"]="exact"
     audit: StrictBool=False
 
 
 class Global(Wire):
-    rows: list[dict[str,Number]]=Field(min_length=2,max_length=200)
+    rows: list[dict[str,Cell]]=Field(min_length=2,max_length=200)
     target: Target
     repeats: StrictInt=Field(default=3,ge=1,le=10)
 
 
 class Counterfactual(Wire):
-    values: dict[str,Number]
+    values: dict[str,Cell]
     target: Target
     threshold: Number=Field(default=.5,gt=0,lt=1)
     direction: Literal["increase","decrease","flip"]="flip"

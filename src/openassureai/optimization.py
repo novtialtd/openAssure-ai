@@ -12,6 +12,7 @@ import pandas as pd
 
 from .core import frame, score
 from .counterfactual import DomainConstraints
+from .tables import align, is_missing, plain, same
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class Alternative:
     diversity: float = 0.0
 
     def to_dict(self):
-        return {"values": self.values, "target_score": self.target_score,
+        return {"values": {k: plain(v) for k, v in self.values.items()}, "target_score": self.target_score,
                 "edit_cost": self.edit_cost, "changed_features": self.changed_features,
                 "distance": self.distance, "diversity": self.diversity}
 
@@ -44,7 +45,7 @@ class OptimizationResult:
     message: str
 
     def to_dict(self):
-        return {"status": self.status, "original": self.original,
+        return {"status": self.status, "original": {k: plain(v) for k, v in self.original.items()},
                 "original_score": self.original_score,
                 "alternatives": [a.to_dict() for a in self.alternatives],
                 "attempts": self.attempts, "evaluated": self.evaluated,
@@ -53,7 +54,7 @@ class OptimizationResult:
 
 
 def _equal(a, b):
-    return bool(a == b)
+    return same(a, b)
 
 
 def _validate_configuration(original, constraints, fields, max_attempts, n_alternatives, threshold, direction, diversity_weight):
@@ -90,7 +91,7 @@ def _validate_configuration(original, constraints, fields, max_attempts, n_alter
 def _distance(a, b, fields, constraints):
     total = 0.0
     for key in fields:
-        if key in constraints.categorical:
+        if key in constraints.categorical or is_missing(a[key]) or is_missing(b[key]):
             d = float(not _equal(a[key], b[key]))
         else:
             low, high = constraints.bounds[key]
@@ -174,7 +175,7 @@ def optimize_counterfactuals(adapter, observation, target, constraints: DomainCo
             continue
         seen.add(key)
         try:
-            value = float(score(adapter, pd.DataFrame.from_records([candidate],columns=x.columns), target)[0])
+            value = float(score(adapter, *align(x, pd.DataFrame.from_records([candidate],columns=x.columns)), target)[0])
             if not np.isfinite(value):
                 raise ValueError("non-finite prediction")
         except (ValueError, TypeError, OverflowError, KeyError):

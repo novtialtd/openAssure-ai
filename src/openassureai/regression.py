@@ -10,6 +10,7 @@ import math
 import numpy as np
 import pandas as pd
 from .core import frame
+from .tables import align, category_columns, check_numbers, set_column
 
 
 def _numeric(data: Any, names=None) -> pd.DataFrame:
@@ -27,6 +28,17 @@ def _numeric(data: Any, names=None) -> pd.DataFrame:
     return pd.DataFrame(values, columns=x.columns, index=x.index)
 
 
+def _table(data: Any) -> pd.DataFrame:
+    """Like ``_numeric``, but keeps word columns and missing values for models that accept them."""
+    x = frame(data)
+    if x.empty or not all(isinstance(c, str) for c in x.columns):
+        return _numeric(x)
+    words = category_columns(x)
+    check_numbers(x, words)
+    numbers = [c for c in x.columns if c not in words]
+    return x.astype(dict.fromkeys(numbers, float))
+
+
 class RegressionAdapter:
     """Wrap a fitted sklearn-like regressor; output is (samples, outputs)."""
     def __init__(self, model, output_names=None):
@@ -38,7 +50,7 @@ class RegressionAdapter:
             raise ValueError('Output names must be unique and nonempty')
 
     def predict_values(self, x):
-        data = _numeric(x)
+        data = _table(x)
         out = np.asarray(self.model.predict(data), dtype=float)
         if out.ndim == 1:
             out = out[:, None]
@@ -130,9 +142,10 @@ def explain_regression(adapter, background, observations, output=0, *, max_featu
     Cost: O(background_rows * observations * 2**features * features).
     Uses every provided background row up to max_background, never random sampling.
     """
-    bg, obs = _numeric(background), _numeric(observations)
+    bg, obs = _table(background), _table(observations)
     if list(bg.columns) != list(obs.columns):
         raise ValueError('Background and observation schema mismatch')
+    obs, = align(bg, obs)
     n = bg.shape[1]
     if not 1 <= n <= min(max_features, 12) or max_background < 1 or max_background > 128 or len(obs) > 32:
         raise ValueError('Exact Shapley budget exceeded')
@@ -141,13 +154,14 @@ def explain_regression(adapter, background, observations, output=0, *, max_featu
     features = list(bg.columns)
     factorial = [math.factorial(i) for i in range(n + 1)]
     results = []
-    for _, row in obs.iterrows():
+    for i in range(len(obs)):
+        row = obs.iloc[[i]].reset_index(drop=True)
         coalitions = {}
         for mask in range(1 << n):
             replaced = bg.copy()
             for j, name in enumerate(features):
                 if mask & (1 << j):
-                    replaced[name] = row[name]
+                    set_column(replaced, name, row[name].iloc[0])
             coalitions[mask] = float(np.mean(predict_value(adapter, replaced, output)))
         contrib = {}
         for j, name in enumerate(features):
@@ -159,7 +173,7 @@ def explain_regression(adapter, background, observations, output=0, *, max_featu
                 weight = factorial[k] * factorial[n - k - 1] / factorial[n]
                 terms.append(weight * (coalitions[mask | (1 << j)] - coalitions[mask]))
             contrib[name] = math.fsum(terms)
-        prediction = float(predict_value(adapter, pd.DataFrame([row.to_numpy()], columns=features), output)[0])
+        prediction = float(predict_value(adapter, row, output)[0])
         explanation = RegressionAttribution('exact_interventional_shapley', output, contrib, prediction,
                                              coalitions[0], {'background_rows': len(bg), 'feature_count': n})
         if not math.isclose(explanation.residual, 0.0, abs_tol=1e-7, rel_tol=1e-8):

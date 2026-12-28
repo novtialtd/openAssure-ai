@@ -4,6 +4,8 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
+from .tables import Codes, align, category_columns, check_numbers
+
 
 def frame(data, names=None):
     if isinstance(data, pd.DataFrame):
@@ -149,10 +151,17 @@ def shap_explain(adapter, background, observations, target, max_background=40):
     bg = bg.iloc[:max_background]
     if bg.empty:
         raise ValueError("Background cannot be empty")
+    bg, obs = align(bg, bg, obs)
+    words = category_columns(bg, obs)
+    codes = Codes(bg, obs) if words else None
+    if codes is not None:
+        check_numbers(bg, words)
+        check_numbers(obs, words)
+        bg, obs = codes.encode(bg), codes.encode(obs)
     def predict(x):
-        return score(adapter, frame(x, bg.columns), target)
+        return score(adapter, frame(x, bg.columns) if codes is None else codes.decode(x), target)
     explainer = shap.Explainer(predict, bg, algorithm="permutation")
-    result = explainer(obs)
+    result = explainer(obs, silent=True)
     return [Attribution("shap", target, dict(zip(obs.columns, map(float, result.values[i]))), float(predict(obs.iloc[[i]])[0]), float(np.asarray(result.base_values)[i]), metadata={"scale": "probability", "additivity_residual": float(predict(obs.iloc[[i]])[0] - result.base_values[i] - result.values[i].sum())}) for i in range(len(obs))]
 
 
@@ -167,19 +176,28 @@ def lime_explain(adapter, background, observation, target, num_samples=1000, cat
     categorical_features = list(categorical_features)
     if max(num_samples, len(bg)) * bg.shape[1] > 2000000:
         raise ValueError("LIME cell budget exceeded")
-    if not all(np.isfinite(df.to_numpy(dtype=float)).all() for df in (bg,obs)):
-        raise ValueError("LIME requires finite numeric features")
+    bg, obs = align(bg, bg, obs)
+    words = category_columns(bg, obs)
+    for df in (bg,obs):
+        try: check_numbers(df, words, allow_missing=False)
+        except ValueError as exc: raise ValueError("LIME requires finite numeric features; use SHAP or exact values when numbers are missing") from exc
     if any(isinstance(i,bool) or not isinstance(i,(int,np.integer)) or not 0<=i<bg.shape[1] for i in categorical_features) or len(set(categorical_features))!=len(categorical_features):
         raise ValueError("Invalid categorical indices")
     for i in categorical_features:
         for df in (bg,obs):
             values=df.iloc[:,i].to_numpy(dtype=float)
             if (values!=np.floor(values)).any(): raise ValueError("Expected integral categories")
-    names = list(adapter.classes) if adapter.classes is not None and len(adapter.classes) else [str(i) for i in range(adapter.predict_proba(bg.iloc[:1]).shape[1])]
-    explainer = LimeTabularExplainer(bg.to_numpy(dtype=float), feature_names=list(bg.columns), class_names=list(map(str, names)), categorical_features=list(categorical_features), mode="classification", random_state=42)
-    explanation = explainer.explain_instance(obs.iloc[0].to_numpy(dtype=float), lambda a: _probabilities(adapter.predict_proba(frame(a, bg.columns)),a,adapter.classes), labels=(idx,), num_features=len(bg.columns), num_samples=num_samples)
+    codes = Codes(bg, obs) if words else None
+    if codes is not None:
+        categorical_features = sorted({*map(int, categorical_features), *codes.levels})
+        original, bg, obs = obs, codes.encode(bg), codes.encode(obs)
+    def restore(a):
+        return frame(a, bg.columns) if codes is None else codes.decode(a)
+    names = list(adapter.classes) if adapter.classes is not None and len(adapter.classes) else [str(i) for i in range(adapter.predict_proba(restore(bg.iloc[:1])).shape[1])]
+    explainer = LimeTabularExplainer(bg.to_numpy(dtype=float), feature_names=list(bg.columns), class_names=list(map(str, names)), categorical_features=list(categorical_features), categorical_names=codes.names if codes else None, mode="classification", random_state=42)
+    explanation = explainer.explain_instance(obs.iloc[0].to_numpy(dtype=float), lambda a: _probabilities(adapter.predict_proba(restore(a)),a,adapter.classes), labels=(idx,), num_features=len(bg.columns), num_samples=num_samples)
     values = {str(bg.columns[j]): float(v) for j, v in explanation.local_exp[idx]}
-    return Attribution("lime", target, values, float(score(adapter, obs, target)[0]), float(explanation.intercept[idx]), float(explanation.score), {"scale": "local surrogate", "conditions": explanation.as_list(label=idx)})
+    return Attribution("lime", target, values, float(score(adapter, obs if codes is None else original, target)[0]), float(explanation.intercept[idx]), float(explanation.score), {"scale": "local surrogate", "conditions": explanation.as_list(label=idx)})
 
 
 def global_importance(adapter, x, y=None, target=None, n_repeats=5, seed=42):
@@ -196,7 +214,10 @@ def global_importance(adapter, x, y=None, target=None, n_repeats=5, seed=42):
         shifts = []
         for _ in range(n_repeats):
             perturbed = data.copy()
-            perturbed[name] = rng.permutation(data[name].to_numpy())
+            if pd.api.types.is_numeric_dtype(data[name].dtype):
+                perturbed[name] = rng.permutation(data[name].to_numpy())
+            else:
+                perturbed[name] = data[name].take(rng.permutation(len(data))).set_axis(data.index)
             shifts.append(float(np.mean(np.abs(score(adapter, perturbed, target) - baseline))))
         out[name] = float(np.mean(shifts))
     return dict(sorted(out.items(), key=lambda kv: -kv[1]))

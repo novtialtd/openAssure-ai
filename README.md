@@ -65,6 +65,32 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 | Report | HTML and JSON reports, with fraud and insurance wording | [Reports](docs/reports.md), [domains](docs/domains.md) |
 | Check evidence | Verify release evidence signed by OpenAssure Enterprise | [Evidence](docs/evidence.md) |
 
+## Models it works with
+
+| Your model | Wrap it with | Python | Studio |
+|---|---|---|---|
+| Table classifier, scikit-learn style (`predict_proba` or `decision_function`) | `SklearnAdapter` | Yes | Yes |
+| Table classifier in PyTorch | `TorchAdapter` | Yes | Yes |
+| Table regression, scikit-learn style or PyTorch | `RegressionAdapter`, `TorchRegressionAdapter` | Yes | Yes |
+| Forecast built on past values | `ForecastAdapter` | Yes | No |
+| Text classifier | `explain_text`, `TorchTextAdapter` | Yes | No |
+| Image classifier | `explain_image`, `grad_cam`, `TorchVisionAdapter` | Yes | No |
+| Graph model | `explain_graph`, `TorchGraphAdapter` | Yes | No |
+
+Tables can hold numbers, words and missing values, if your model accepts them. PyTorch
+table models take numbers only.
+
+## Known limits
+
+- Studio's input form and CSV box take numbers only for now. Use Python or the local API for words and missing values.
+- LIME does not accept missing numbers. Use SHAP or the exact method.
+- The exact method handles up to 8 columns in Studio. SHAP and LIME handle up to 32 there. SHAP in Python handles up to 100.
+- Regression and forecasts use the exact method only, with up to 10 columns by default and 12 at most.
+- XGBoost, LightGBM, CatBoost and Hugging Face models have not been tested.
+- It does not explain answers from chat models such as GPT or Claude.
+- Date columns must be turned into numbers or words first.
+- It is a release candidate, not yet on PyPI, and has not been tested on macOS or Python 3.13 and later.
+
 ## OpenAssure Enterprise
 
 A separate commercial package, not yet released, adds accounts and roles, independent

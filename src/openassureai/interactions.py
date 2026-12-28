@@ -36,6 +36,7 @@ def pairwise_permutation_interactions(adapter, background, observation, target, 
     finite difference and depends on the chosen reference row.
     """
     from .core import frame, score
+    from .tables import align, set_column
     x = frame(observation)
     bg = frame(background)
     if len(x) != 1 or list(x.columns) != list(bg.columns):
@@ -43,10 +44,11 @@ def pairwise_permutation_interactions(adapter, background, observation, target, 
     ref = frame(reference) if reference is not None else bg.iloc[[0]].copy()
     if len(ref) != 1 or list(ref.columns) != list(x.columns):
         raise ValueError("Reference must be one row")
+    bg, x, ref = align(bg, bg, x, ref)
     def value(changes):
         z = ref.copy()
         for col in changes:
-            z[col] = x[col].iloc[0]
+            set_column(z, col, x[col].iloc[0])
         return float(score(adapter, z, target)[0])
     base = value([])
     single = {k: value([k]) for k in x.columns}
@@ -69,6 +71,7 @@ def shap_interactions(adapter, background, observation, target, max_features=10,
     from itertools import combinations
     from math import factorial
     from .core import frame, score
+    from .tables import align, set_column
     x, bg = frame(observation), frame(background)
     if len(x) != 1 or bg.empty or list(x.columns) != list(bg.columns):
         raise ValueError("One observation and matching nonempty background required")
@@ -76,13 +79,14 @@ def shap_interactions(adapter, background, observation, target, max_features=10,
     if n > max_features or n > 12 or max_background < 1:
         raise ValueError("Exact interactions exceed configured feature/background budget")
     bg = bg.iloc[:max_background]
+    bg, x = align(bg, bg, x)
     # Coalition worth: expectation of model output after replacing columns.
     values = {}
     for mask in range(1 << n):
         batch = bg.copy()
         for i, col in enumerate(x.columns):
             if mask & (1 << i):
-                batch[col] = x.iloc[0, i]
+                set_column(batch, col, x.iloc[0, i])
         values[mask] = float(np.mean(score(adapter, batch, target)))
     mat = np.zeros((n, n), dtype=float)
     for i, j in combinations(range(n), 2):

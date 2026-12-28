@@ -4,6 +4,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 from .core import frame, score
+from .tables import align, is_missing, same
 
 
 @dataclass
@@ -18,18 +19,29 @@ class DomainConstraints:
 
     def validate(self, candidate, original):
         for key in self.immutable:
-            if candidate[key] != original[key]:
+            if not same(candidate[key], original[key]):
                 return False
+        # A value that was missing to begin with may stay missing.
+        kept = {key for key in candidate if is_missing(candidate[key]) and is_missing(original[key])}
         for key, (low, high) in self.bounds.items():
+            if key in kept:
+                continue
             if not low <= candidate[key] <= high:
                 return False
         for key, choices in self.categorical.items():
-            if candidate[key] not in choices:
+            if key not in kept and candidate[key] not in choices:
                 return False
         for key in self.integer:
-            if key in candidate and (not isinstance(candidate[key], (int, float, np.number)) or not np.isfinite(candidate[key]) or candidate[key] != int(candidate[key])):
+            if key in candidate and key not in kept and (not isinstance(candidate[key], (int, float, np.number)) or not np.isfinite(candidate[key]) or candidate[key] != int(candidate[key])):
                 return False
         return all(bool(fn(dict(candidate), dict(original))) for fn in self.validators)
+
+
+def _shift(new, old):
+    """Relative size of a numeric change; filling in a missing number costs one unit."""
+    if is_missing(new) or is_missing(old):
+        return float(not same(new, old))
+    return abs(float(new)-float(old)) / max(1, abs(float(old)))
 
 
 @dataclass
@@ -96,13 +108,13 @@ def search_counterfactual(adapter, observation, target, constraints, desired_abo
         if not isinstance(candidate,dict) or set(candidate) != set(original) or not constraints.validate(candidate, original):
             continue
         try:
-            value = float(score(adapter, pd.DataFrame.from_records([candidate],columns=x.columns), target)[0])
+            value = float(score(adapter, *align(x, pd.DataFrame.from_records([candidate],columns=x.columns)), target)[0])
         except (ValueError, TypeError, OverflowError):
             continue
         if (value >= desired_above) == initial_side:
             continue
-        distance = sum(constraints.costs.get(k, 1.0) * abs(float(candidate[k])-float(original[k])) / max(1, abs(float(original[k]))) for k in fields if k in constraints.bounds)
-        distance += sum(constraints.costs.get(k, 1.0) * (candidate[k] != original[k]) for k in fields if k in constraints.categorical)
+        distance = sum(constraints.costs.get(k, 1.0) * _shift(candidate[k], original[k]) for k in fields if k in constraints.bounds)
+        distance += sum(constraints.costs.get(k, 1.0) * (not same(candidate[k], original[k])) for k in fields if k in constraints.categorical)
         if distance < best_dist:
             best_dist = distance
             best = (candidate, value)

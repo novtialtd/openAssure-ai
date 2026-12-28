@@ -22,7 +22,7 @@ Run `python -m pytest -q` after `pip install -e '.[dev]'`. Tabular LIME is bundl
 
 ## Future roadmap
 
-Real SHAP pair interaction provider; regression adapters; multioutput support; categorical encoding pipeline; robust explanation stability diagnostics; typed JSON schema; domain-specific compliance packs; calibrated model audit reporting; CI matrix across Python versions.
+Real SHAP pair interaction provider; multioutput support; robust explanation stability diagnostics; typed JSON schema; domain-specific compliance packs; calibrated model audit reporting; CI matrix across Python versions.
 
 ## Milestone 8: monitoring and operational evidence
 
