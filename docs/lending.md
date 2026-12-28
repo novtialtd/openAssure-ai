@@ -75,8 +75,9 @@ Choose **Prediction** and enter the applicant from step 2:
 
 **Use synthetic example** fills in small test numbers, which are not realistic for this model.
 For step 4, choose **What-if simulator**, set **Direction** to `decrease` and
-**Probability threshold** to 0.3. The model has the same score there, but the reasons and
-the group average can differ slightly because Studio compares with 32 past applicants.
+**Probability threshold** to 0.3. The score is the same there. The reasons and the group
+average can differ slightly because Studio compares with 32 past applicants, and it searches
+separately, so it can suggest different changes.
 
 ## Use your own model
 
