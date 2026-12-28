@@ -282,6 +282,7 @@
   "tests/test_reports.py::test_export": "standard",
   "tests/test_reports.py::test_invalid_values": "standard",
   "tests/test_reports.py::test_missing_is_not_success": "standard",
+  "tests/test_reports.py::test_notebook_display_is_framed_and_escaped": "standard",
   "tests/test_reports.py::test_prediction_mismatch": "standard",
   "tests/test_structured.py::test_bad_probability_output[bad0]": "standard",
   "tests/test_structured.py::test_bad_probability_output[bad1]": "standard",

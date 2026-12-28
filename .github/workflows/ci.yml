@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ['3.11', '3.12']
+        python-version: ['3.11', '3.12', '3.13']
         include:
           - os: windows-latest
             python-version: '3.12'
@@ -68,6 +68,24 @@ jobs:
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install '.[torch,integrations]'
       - run: python tools/verify_huggingface.py
+  # The notebooks and the core tests, with the versions Google Colab uses.
+  colab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install '.[shap,dev]' ipykernel ipython nbclient nbformat -c tools/colab-versions.txt
+      - run: python -m pip check
+      - run: python tools/verify_notebooks.py finished
+      - run: python -m pytest -q -W error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: notebooks
+          path: finished
   # Kept apart from the audited jobs: LightGBM has no release without CVE-2026-92786.
   # These tests only use models they train themselves.
   lightgbm:

@@ -128,6 +128,11 @@ class ExplanationReport:
         dest.write_text(_json(self.to_dict()) + "\n", encoding="utf-8")
         return dest
 
+    def _repr_html_(self) -> str:
+        """Show the report in a notebook. The frame keeps its styles away from the rest of the page."""
+        return (f'<iframe title="Explanation report" sandbox srcdoc="{escape(self.to_html())}" '
+                'style="width:100%;height:720px;border:1px solid #dce4ed;border-radius:8px"></iframe>')
+
     def to_html(self) -> str:
         data = self.to_dict()
         title = escape(self.model_name)

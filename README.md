@@ -8,6 +8,17 @@ not prove cause and effect, certify fairness or guarantee legal compliance.
 
 ![Studio explaining one prediction from a synthetic fraud model](https://raw.githubusercontent.com/novtialtd/openAssure-ai/main/docs/images/studio.png)
 
+## Try it in your browser
+
+These notebooks run on Google Colab, so there is nothing to install on your computer. You need a Google account.
+
+| Notebook | What it shows |
+|---|---|
+| [Quick start](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/quickstart.ipynb) | Train a small model, explain one prediction, test the explanation and see the report |
+| [Lending decision](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb) | Why a loan was declined, whether the explanation holds up, and what would change the result |
+
+The files are in [`notebooks/`](https://github.com/novtialtd/openAssure-ai/tree/main/notebooks) if you use Jupyter.
+
 ## Try Studio
 
 Studio is a browser workspace that runs on your own computer, for one person. You need
@@ -96,7 +107,7 @@ table models take numbers only.
 - CatBoost has not been tested.
 - It does not explain answers from chat models such as GPT or Claude.
 - Date columns must be turned into numbers or words first.
-- It is a release candidate and has not been tested on macOS or Python 3.13 and later.
+- It is a release candidate and has not been tested on macOS or Python 3.14 and later.
 
 ## OpenAssure Enterprise
 

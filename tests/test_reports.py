@@ -1,3 +1,5 @@
+from html import unescape
+import re
 import json
 import pytest
 from openassureai import Attribution, Metric, AssuranceReport, build_report
@@ -48,3 +50,11 @@ def test_deterministic_serialization():
     r=report(created_at='2026-12-25T00:00:00+00:00')
     assert r.to_dict()==r.to_dict()
     assert r.to_html()==r.to_html()
+
+
+def test_notebook_display_is_framed_and_escaped():
+    r=report(narrative='</iframe><script>alert(1)</script>"')
+    shown=r._repr_html_()
+    assert shown.startswith('<iframe ') and shown.count('<')==2 and '<script' not in shown
+    page=unescape(re.search('srcdoc="([^"]*)"',shown)[1])
+    assert page==r.to_html()

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added two notebooks that run on Google Colab: a quick start and the lending decision, step by step. See `notebooks/`.
+- A report on the last line of a notebook cell now appears on the page.
+- Tested on Python 3.13, and with the versions Google Colab uses.
+
 ## 2.0.0rc16
 
 - Tables can now hold words and missing values. This covers SHAP, the exact method, interactions, regression, global sensitivity, what-if search, quality tests, `TabularBinding` and the local API. LIME accepts words, but not missing numbers.

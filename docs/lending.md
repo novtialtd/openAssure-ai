@@ -9,6 +9,8 @@ python -m pip install ".[shap]"
 python examples/lending.py
 ```
 
+To follow it cell by cell, open the [notebook](../notebooks/lending.ipynb) or [run it on Google Colab](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb).
+
 | Step | What happens | Functions |
 |---|---|---|
 | 1 | Trains a model on 4,000 applicants with 12 details each, including words and gaps, and tries it on 1,000 new ones | `SklearnAdapter` |
