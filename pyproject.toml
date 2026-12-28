@@ -3,15 +3,28 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "openassureai"
-version = "2.0.0rc15"
+version = "2.0.0rc16"
 description = "Open-source assurance for AI models: explain, test and monitor model decisions"
 readme = "README.md"
 authors = [{ name = "NOVTIA LTD" }]
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE", "LICENSE-LIME.txt"]
+keywords = ["explainable-ai", "xai", "model-monitoring", "ai-assurance", "shap", "lime"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = ["scipy>=1.10", "numpy>=1.24", "pandas>=1.5", "scikit-learn>=1.2", "networkx>=3.0"]
 [project.urls]
+Documentation = "https://github.com/novtialtd/openAssure-ai/tree/main/docs"
 Repository = "https://github.com/novtialtd/openAssure-ai"
 Issues = "https://github.com/novtialtd/openAssure-ai/issues"
 Changelog = "https://github.com/novtialtd/openAssure-ai/blob/main/CHANGELOG.md"

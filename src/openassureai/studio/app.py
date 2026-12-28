@@ -63,7 +63,7 @@ def create_studio(models, *, token, studio_path=None, max_body=1024*1024, max_in
         raise ValueError("Use a randomly generated ASCII bearer secret of 32–512 characters")
     expected = hashlib.sha256(token.encode()).digest()
     user = LocalUser()
-    app = FastAPI(title="OpenAssure AI Studio", version="2.0.0rc15", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="OpenAssure AI Studio", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(_Boundary, metrics=Metrics(), max_body=max_body, max_inflight=max_inflight)
 
     def signed_in(request: Request):

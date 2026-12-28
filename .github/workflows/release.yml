@@ -1,0 +1,32 @@
+# Publishes to PyPI when a version tag such as v2.0.0rc16 is pushed. See docs/releasing.md.
+# PyPI trusts this workflow directly, so no password or token is stored.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: checks
+    if: github.repository == 'novtialtd/openAssure-ai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/openassureai/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: package
+          path: dist
+      - name: The tag must match the package version
+        run: |
+          test -f "dist/openassureai-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+          test -f "dist/openassureai-${GITHUB_REF_NAME#v}.tar.gz"
+          test "$(ls dist | wc -l)" = 2
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

@@ -3,7 +3,7 @@
 Open-source assurance for AI models. See why a model made a decision, test whether
 the explanation holds up, and watch for changes over time.
 
-This is a release candidate (2.0.0rc15). It gives evidence about model behaviour. It does
+This is a release candidate (2.0.0rc16). It gives evidence about model behaviour. It does
 not prove cause and effect, certify fairness or guarantee legal compliance.
 
 ![Studio explaining one prediction from a synthetic fraud model](https://raw.githubusercontent.com/novtialtd/openAssure-ai/main/docs/images/studio.png)
@@ -28,14 +28,12 @@ python examples/studio.py
 ```
 
 Open http://127.0.0.1:8000/studio and paste the access token printed in the terminal.
-The models and data are synthetic. See the [Studio guide](docs/studio.md) to use your own models.
+The models and data are synthetic. See the [Studio guide](https://github.com/novtialtd/openAssure-ai/blob/main/docs/studio.md) to use your own models.
 
 ## Use the library
 
-It is not on PyPI yet, so install it from GitHub:
-
 ```bash
-python -m pip install "openassureai[shap] @ git+https://github.com/novtialtd/openAssure-ai.git"
+python -m pip install "openassureai[shap]"
 ```
 
 ```python
@@ -52,7 +50,7 @@ print(narrative(explanation))
 ```
 
 For a full walk-through, from training a loan model to a finished report, see the
-[lending example](docs/lending.md).
+[lending example](https://github.com/novtialtd/openAssure-ai/blob/main/docs/lending.md).
 
 Other extras are `torch`, `studio`, `evidence` and `all`.
 
@@ -60,13 +58,13 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 
 | Area | What it does | Guide |
 |---|---|---|
-| Explain | Shapley, SHAP, LIME, interactions and global sensitivity | [Architecture](docs/architecture.md) |
-| What-if | Alternative inputs that change the result, within limits you set | [Counterfactuals](docs/optimization.md) |
-| More model types | Regression, forecasting, text, images and graphs | [Regression](docs/regression_forecasting.md), [structured data](docs/structured_modalities.md) |
-| Test | Faithfulness, stability, reproducibility and method benchmarks | [Assurance](docs/assurance.md), [benchmarks](docs/assurance_benchmarking.md) |
-| Monitor | Compare explanations across versions and time on one machine | [Monitoring](docs/monitoring.md) |
-| Report | HTML and JSON reports, with fraud and insurance wording | [Reports](docs/reports.md), [domains](docs/domains.md) |
-| Check evidence | Verify release evidence signed by OpenAssure Enterprise | [Evidence](docs/evidence.md) |
+| Explain | Shapley, SHAP, LIME, interactions and global sensitivity | [Architecture](https://github.com/novtialtd/openAssure-ai/blob/main/docs/architecture.md) |
+| What-if | Alternative inputs that change the result, within limits you set | [Counterfactuals](https://github.com/novtialtd/openAssure-ai/blob/main/docs/optimization.md) |
+| More model types | Regression, forecasting, text, images and graphs | [Regression](https://github.com/novtialtd/openAssure-ai/blob/main/docs/regression_forecasting.md), [structured data](https://github.com/novtialtd/openAssure-ai/blob/main/docs/structured_modalities.md) |
+| Test | Faithfulness, stability, reproducibility and method benchmarks | [Assurance](https://github.com/novtialtd/openAssure-ai/blob/main/docs/assurance.md), [benchmarks](https://github.com/novtialtd/openAssure-ai/blob/main/docs/assurance_benchmarking.md) |
+| Monitor | Compare explanations across versions and time on one machine | [Monitoring](https://github.com/novtialtd/openAssure-ai/blob/main/docs/monitoring.md) |
+| Report | HTML and JSON reports, with fraud and insurance wording | [Reports](https://github.com/novtialtd/openAssure-ai/blob/main/docs/reports.md), [domains](https://github.com/novtialtd/openAssure-ai/blob/main/docs/domains.md) |
+| Check evidence | Verify release evidence signed by OpenAssure Enterprise | [Evidence](https://github.com/novtialtd/openAssure-ai/blob/main/docs/evidence.md) |
 
 ## Models it works with
 
@@ -74,7 +72,7 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 |---|---|---|---|
 | Table classifier, scikit-learn style (`predict_proba` or `decision_function`) | `SklearnAdapter` | Yes | Yes |
 | XGBoost, through `XGBClassifier` or `XGBRegressor` | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
-| LightGBM, through `LGBMClassifier` or `LGBMRegressor` (see [known limits](#known-limits)) | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
+| LightGBM, through `LGBMClassifier` or `LGBMRegressor` (see known limits below) | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
 | Table classifier in PyTorch | `TorchAdapter` | Yes | Yes |
 | Table regression, scikit-learn style or PyTorch | `RegressionAdapter`, `TorchRegressionAdapter` | Yes | Yes |
 | Forecast built on past values | `ForecastAdapter` | Yes | No |
@@ -98,7 +96,7 @@ table models take numbers only.
 - CatBoost has not been tested.
 - It does not explain answers from chat models such as GPT or Claude.
 - Date columns must be turned into numbers or words first.
-- It is a release candidate, not yet on PyPI, and has not been tested on macOS or Python 3.13 and later.
+- It is a release candidate and has not been tested on macOS or Python 3.13 and later.
 
 ## OpenAssure Enterprise
 
@@ -111,5 +109,5 @@ This package works on its own and never requires it.
 The library draws on ideas from FraudSenseXAI and is a separate implementation. It was
 previously developed as OpenXAI Kit and is not related to the OpenXAI research project.
 
-Copyright NOVTIA LTD. [MIT](LICENSE), with a bundled part of LIME under [BSD-2-Clause](LICENSE-LIME.txt).
-See [validation](VALIDATION.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
+Copyright NOVTIA LTD. [MIT](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE), with a bundled part of LIME under [BSD-2-Clause](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE-LIME.txt).
+See [validation](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md), [contributing](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md) and [security](https://github.com/novtialtd/openAssure-ai/blob/main/SECURITY.md).

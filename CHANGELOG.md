@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0rc16
 
 - Tables can now hold words and missing values. This covers SHAP, the exact method, interactions, regression, global sensitivity, what-if search, quality tests, `TabularBinding` and the local API. LIME accepts words, but not missing numbers.
 - `TabularBinding` takes `categories` and `allow_missing`. `describe()` lists each column's kind and choices.
@@ -14,6 +14,7 @@
 - Tested with Hugging Face text classifiers (BERT, DistilBERT, RoBERTa) and image classifiers (ViT, ResNet), and with a trained sentiment model.
 - Added a lending example that follows one made-up loan decision from model to report. See `docs/lending.md`.
 - Added `shap_regression` for regression models with many columns.
+- First version prepared for PyPI: `pip install openassureai`.
 - SHAP no longer prints a progress bar.
 - Results and identities for tables that hold only numbers are unchanged.
 

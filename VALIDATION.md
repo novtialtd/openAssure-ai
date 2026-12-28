@@ -1,6 +1,6 @@
 # Validation
 
-Results for `openassureai` 2.0.0rc15, measured on 27 and 28 December 2026.
+Results for `openassureai` 2.0.0rc16, measured on 27 and 28 December 2026.
 
 ## On GitHub Actions
 
@@ -14,6 +14,7 @@ Results for `openassureai` 2.0.0rc15, measured on 27 and 28 December 2026.
 | Studio in Chromium at 1440, 820 and 390 px | Passed |
 | Known vulnerabilities in installed packages | None found, except LightGBM (CVE-2026-92786, no fix released), which is installed only in its own job |
 | Lint and security scan on `src` | Clean |
+| Built package installed on its own in a fresh environment | Passed |
 
 ## On Windows 11 x64, Python 3.12.10, CPU PyTorch 2.16.0
 
