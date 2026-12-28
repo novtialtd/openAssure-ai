@@ -44,8 +44,8 @@ a comma.
 **Fill with typical values** enters the middle number, or the most common word, from
 `background_rows`. On pages that take a table, **Fill with made-up rows** makes up numbers in
 the usual range of each column. A number column with up to 10 different values uses only those.
-No background row is copied, but anyone who can open Studio can see these summaries, and with
-few background rows one may equal a real person's value.
+No background row is copied, but anyone who can open Studio can see these summaries, and one
+may equal a real person's value. The button is hidden when `background_rows` has fewer than 10 rows.
 
 ## Saved work
 

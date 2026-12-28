@@ -2,7 +2,8 @@
 
 ## 2.0.0rc17
 
-- Studio's example button now fills in realistic inputs. It is called **Fill with typical values** for one case and **Fill with made-up rows** for a table. `TabularBinding.describe()` gives an `example` summary for each column. See the Studio guide for what this shows of the background data.
+- Studio's example button now fills in realistic inputs. It is called **Fill with typical values** for one case and **Fill with made-up rows** for a table. `TabularBinding.describe()` gives an `example` summary for each column. It is `None`, and the button is hidden, when a model has fewer than 10 background rows. See the Studio guide for what this shows of the background data.
+- The starter Studio models now have 32 background rows instead of one.
 - The report's table of alternatives lists only what changes, with the current score and the goal. The JSON report is unchanged.
 - Added two notebooks that run on Google Colab: a quick start and the lending decision, step by step. See `notebooks/`.
 - A report on the last line of a notebook cell now appears on the page.

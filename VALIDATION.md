@@ -1,14 +1,15 @@
 # Validation
 
-Results for `openassureai` 2.0.0rc16, measured on 27 and 28 December 2026.
+Results for `openassureai` 2.0.0rc17, measured on 28 December 2026.
 
 ## On GitHub Actions
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11 and 3.12, all optional packages | 354 passed on each |
-| Windows, Python 3.12, all optional packages | 354 passed |
-| Ubuntu, Python 3.12, required packages only | 285 passed, 32 skipped |
+| Ubuntu, Python 3.11, 3.12 and 3.13, all optional packages | 358 passed on each |
+| Windows, Python 3.12, all optional packages | 358 passed |
+| Ubuntu, Python 3.12, required packages only | 289 passed, 32 skipped |
+| Google Colab's versions, Python 3.13 | Both notebooks ran; 311 tests passed, 12 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
 | Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
 | Studio in Chromium at 1440, 820 and 390 px | Passed |
@@ -16,22 +17,14 @@ Results for `openassureai` 2.0.0rc16, measured on 27 and 28 December 2026.
 | Lint and security scan on `src` | Clean |
 | Built package installed on its own in a fresh environment | Passed |
 
-## On Windows 11 x64, Python 3.12.10, CPU PyTorch 2.16.0
-
-Run before the LightGBM, Hugging Face and lending example tests were added. Eleven examples,
-including the lending one, were run again afterwards without warnings.
+## On Windows 11 x64, Python 3.12.10
 
 | Check | Result |
 | --- | --- |
-| Test suite, warnings as errors, inventory verified | 346 passed, none skipped |
-| Studio in Chromium at 1440, 820 and 390 px | Passed |
-| All ten example scripts except Studio, which has its own browser check | Ran without warnings |
-| Lint (`ruff`, CI rules) and security scan (`bandit`) on `src` | Clean |
-| Known vulnerabilities in 72 installed third-party packages | None found |
-| Wheel and source archive | Built |
+| Studio in Microsoft Edge: three widths, words and missing values, and large models | Passed |
 
-The dependency lookup covered one environment holding this package, the
-enterprise package and the test tools. It reflects the advisories known that day.
+The full suite last ran on this computer for 2.0.0rc15 work, with 346 tests. The full suite for
+this version ran on GitHub, including on Windows.
 
 ## Repeat the checks
 
@@ -49,7 +42,8 @@ On Windows, `py -3.12 tools/verify_windows.py` does this in a fresh environment.
 ## Not yet checked
 
 - macOS has not been run.
-- Python 3.13 and later have not been run.
+- Python 3.14 and later have not been run.
+- The notebooks were run with Colab's versions, not on Colab itself.
 - `tools/verify_windows.py` has not been run for this version. Its steps were
   run separately.
 - The examples use synthetic data. They do not show accuracy on real cases.

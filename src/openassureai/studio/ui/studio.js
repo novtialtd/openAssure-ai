@@ -288,6 +288,8 @@ function configure() {
     $("file").value = "";
     $("preview").textContent = "";
   }
+  const examples=!!model.columns?.every(c=>c.example);
+  $("sample").hidden=!examples;
   $("sample").textContent=isTable()?"Fill with made-up rows":"Fill with typical values";
   $("findLabel").hidden=isTable() || model.features.length<=LONG;
   options("other", candidates().map(nameOf));
@@ -301,7 +303,7 @@ function configure() {
   const guide=panel(reason ? "Analysis unavailable" : "Start with a "+(isTable()?"dataset":"case"));
   guide.classList.add("guide");
   guide.prepend(node("div",null,"art"));
-  guide.append(node("p",reason || (isTable() ? "Enter a CSV with these exact columns. Use a representative sample for meaningful results." : "Enter the features in model units or fill in typical values. Values are shared across analyses of this version.")));
+  guide.append(node("p",reason || (isTable() ? "Enter a CSV with these exact columns. Use a representative sample for meaningful results." : "Enter the features in model units"+(examples?" or fill in typical values":"")+". Values are shared across analyses of this version.")));
   line(guide,"Task",model.task);
   line(guide,"Output",model.task==="classification"?"Target probability":"Native units");
   line(guide,"Features",model.features.join(", "));

@@ -54,11 +54,12 @@ b = TabularBinding(
         bounds={"income": (1000, 6000)}, categorical={"job": J}, immutable={"age"}
     ),
 )
+few = TabularBinding("synthetic-tiny", "v1", SklearnAdapter(m), x.head(5), targets=[1])
 t = "t" * 40
 d = tempfile.mkdtemp()
 s = uvicorn.Server(
     uvicorn.Config(
-        create_studio([b], token=t, studio_path=Path(d) / "s.sqlite"),
+        create_studio([b, few], token=t, studio_path=Path(d) / "s.sqlite"),
         port=8791,
         log_level="error",
     )
@@ -155,6 +156,11 @@ with sync_playwright() as p:
     assert float(pg.locator("#fields input").nth(0).input_value()) == float(f"{x.head(40).income.median():.6g}")
     pg.click("#run")
     expect(R).to_contain_text("Prediction breakdown")
+    pg.select_option("#model", "1")
+    expect(pg.locator("#result")).not_to_contain_text("typical values")
+    expect(pg.locator("#sample")).to_be_hidden()
+    pg.select_option("#model", "0")
+    expect(pg.locator("#sample")).to_be_visible()
     pg.set_viewport_size({"width": 390, "height": 900})
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errs, errs

@@ -252,6 +252,8 @@ def test_example_inputs_are_realistic_and_accepted():
     assert example["months"] == {"typical": 24., "values": [12., 24., 36., 48.]}
     assert example["rate"]["whole"] is False and .01 < example["rate"]["low"] < example["rate"]["high"] < .2
     assert example["job"] == {"typical": "nurse"} and example["empty"] == {"typical": None}
+    few = TabularBinding("m", "v1", bound.adapter, table.head(9), targets=[1], categories={"job": ["driver"]})
+    assert all(c["example"] is None for c in few.describe()["columns"])
     assert np.isfinite(bound.explain({k: v["typical"] for k, v in example.items()}, 1, "exact", report_id="r")["model"]["prediction"])
 
 

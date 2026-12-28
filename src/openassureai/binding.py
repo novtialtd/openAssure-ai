@@ -124,7 +124,9 @@ class TabularBinding:
                  "missing": f in self.missing} for f in self.features]
 
     def _example(self, name):
-        """Summaries that let a form suggest realistic inputs. No background row is included."""
+        """Summaries that let a form suggest realistic inputs, or None when they could reveal a background row."""
+        if len(self.background) < 10:
+            return None
         present = self.background[name].dropna()
         if present.empty:
             return {"typical": None}
