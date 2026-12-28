@@ -211,7 +211,7 @@ def test_torch_models_still_need_numbers():
 
 def binding(kind="str", **kwargs):
     adapter, x = classifier(kind)
-    options = dict(targets=[1], methods=("exact", "shap"), constraints=DomainConstraints(
+    options = dict(targets=[1], constraints=DomainConstraints(
         bounds={"income": (20, 90), "age": (18, 80)}, categorical={"job": ["nurse", "teacher", "driver"]}))
     return TabularBinding("loans", "v1", adapter, x.head(20), **{**options, **kwargs})
 
@@ -219,7 +219,7 @@ def binding(kind="str", **kwargs):
 @needs_shap
 @pytest.mark.parametrize("kind", ["str", "object", "category"])
 def test_binding_explains_words_and_missing_values(kind):
-    model = binding(kind)
+    model = binding(kind, methods=("exact", "shap"))
     columns = {c["name"]: c for c in model.describe()["columns"]}
     assert columns["job"] == {"name": "job", "kind": "category", "choices": ["driver", "nurse", "teacher"], "missing": True}
     assert columns["age"] == {"name": "age", "kind": "number", "choices": None, "missing": False}
