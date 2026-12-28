@@ -14,14 +14,16 @@ from openassureai.studio import serve_studio
 
 model = TabularBinding(
     "credit-risk", "v1", SklearnAdapter(fitted_classifier), background_rows,
-    targets=[1], methods=("exact",),
+    targets=[1],
 )
 serve_studio([model], studio_path="studio.sqlite")
 ```
 
-`background_rows` is a DataFrame of 1 to 200 rows. Exact explanations support up to
-8 features. Add `"shap"` or `"lime"` to `methods` for up to 32. Pass `constraints` to enable
-the what-if simulator. Studio never loads uploaded model files.
+`background_rows` is a DataFrame of 1 to 200 rows. Models with up to 8
+columns use the exact method. Larger ones, up to 100 columns, use SHAP, which needs
+`python -m pip install ".[studio,shap]"`. To choose yourself, pass `methods`, for example
+`methods=("shap", "lime")`. LIME is for classifiers only. Pass `constraints` to enable the
+what-if simulator. Studio never loads uploaded model files.
 
 ## Words and missing values
 
@@ -33,8 +35,9 @@ A column accepts a missing value if `background_rows` has one there, or if you n
 `allow_missing=["income"]`. Do this only if your model handles missing values. In the API,
 send `null`.
 
-The Studio form and CSV box still take numbers only. Use the API or `model.explain(...)`
-for words and missing values.
+In the form, a word column is a drop-down and an empty number box means "Not known". In the
+CSV box, leave a cell empty for a missing value and put quotes around a word that contains
+a comma.
 
 ## Saved work
 

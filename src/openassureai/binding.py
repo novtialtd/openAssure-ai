@@ -8,7 +8,7 @@ import pandas as pd
 
 from . import (Attribution, score, shap_interactions, shap_explain, lime_explain,
                 global_importance, unique_pairs, interaction_graph, narrative,
-                explain_regression, tabular_ranking_case, AuditConfig,
+                explain_regression, shap_regression, tabular_ranking_case, AuditConfig,
                 MonitoringContract, capture_observation, audit_ranking,
                 optimize_counterfactuals, DomainConstraints, build_report)
 from .monitoring import digest, _label, _integer
@@ -22,11 +22,14 @@ class TabularBinding:
     background, plus any listed in ``categories={"job": [...]}``. A column accepts
     missing values when the background has one, or when named in ``allow_missing``.
 
+    Without ``methods``, models with up to 8 columns use the exact method and larger
+    ones, up to 100 columns, use SHAP.
+
     Models, background, reference, targets, constraints and method choices are
     trusted server configuration. A version must identify an immutable deployed model.
     """
     def __init__(self, model_id, version, adapter, background, *, targets,
-                 task="classification", methods=("exact",), reference=None,
+                 task="classification", methods=None, reference=None,
                  constraints=None, domain=None, explanation_version="v1",
                  audit_config=AuditConfig(random_trials=3), categories=None, allow_missing=()):
         self.model_id = _label(model_id, "model_id", 128)
@@ -40,8 +43,8 @@ class TabularBinding:
         if not isinstance(background, pd.DataFrame) or not 1 <= len(background) <= 200:
             raise ValueError("Background must contain 1–200 trusted rows")
         self.features = tuple(background.columns)
-        if not 1 <= len(self.features) <= 32 or len(set(self.features)) != len(self.features):
-            raise ValueError("Expected 1–32 unique feature names")
+        if not 1 <= len(self.features) <= 100 or len(set(self.features)) != len(self.features):
+            raise ValueError("Expected 1–100 unique feature names")
         for name in self.features:
             _label(name, "feature", 128)
         self._read_columns(background, categories or {}, tuple(allow_missing))
@@ -55,12 +58,17 @@ class TabularBinding:
             raise ValueError("Explicit targets required")
         if len(set(self.targets)) != len(self.targets):
             raise ValueError("Duplicate target")
-        self.methods = tuple(methods)
-        allowed = {"exact","shap","lime"} if task == "classification" else {"exact"}
+        self.methods = tuple(methods) if methods is not None else ("exact",) if len(self.features) <= 8 else ("shap",)
+        allowed = {"exact","shap","lime"} if task == "classification" else {"exact","shap"}
         if not self.methods or len(set(self.methods)) != len(self.methods) or not set(self.methods) <= allowed:
             raise ValueError("Unsupported method for model")
         if "exact" in self.methods and len(self.features) > 8:
-            raise ValueError("Exact service explanations capped at 8 features")
+            raise ValueError("Exact service explanations capped at 8 features; use shap or leave methods unset")
+        if "shap" in self.methods:
+            try:
+                import shap  # noqa: F401 - slow to load, so load it before the first request
+            except ImportError as exc:
+                raise ValueError('This model needs SHAP: pip install "openassureai[shap]"') from exc
         if "lime" in self.methods and any(name not in self.choices for name in self.missing):
             raise ValueError("LIME cannot explain missing numbers; register exact or shap")
         if constraints is not None and not isinstance(constraints, DomainConstraints):
@@ -151,7 +159,9 @@ class TabularBinding:
         if method not in self.methods:
             raise ValueError("Method not registered")
         matrix = None
-        if self.task == "regression":
+        if self.task == "regression" and method == "shap":
+            a = shap_regression(self.adapter,self.background,row,output=target,max_background=32)[0]
+        elif self.task == "regression":
             a = explain_regression(self.adapter,self.background,row,output=target,
                                    max_features=8,max_background=32)[0]
         elif method == "exact":

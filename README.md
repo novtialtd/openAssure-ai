@@ -82,10 +82,9 @@ table models take numbers only.
 
 ## Known limits
 
-- Studio's input form and CSV box take numbers only for now. Use Python or the local API for words and missing values.
 - LIME does not accept missing numbers. Use SHAP or the exact method.
-- The exact method handles up to 8 columns in Studio. SHAP and LIME handle up to 32 there. SHAP in Python handles up to 100.
-- Regression and forecasts use the exact method only, with up to 10 columns by default and 12 at most.
+- Models can have up to 100 columns. The exact method handles up to 8 in Studio and 12 in Python. Larger models use SHAP, which samples and so gives close estimates.
+- Pair interactions need the exact method.
 - XGBoost, LightGBM, CatBoost and Hugging Face models have not been tested.
 - It does not explain answers from chat models such as GPT or Claude.
 - Date columns must be turned into numbers or words first.

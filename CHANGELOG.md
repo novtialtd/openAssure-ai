@@ -5,6 +5,10 @@
 - Tables can now hold words and missing values. This covers SHAP, the exact method, interactions, regression, global sensitivity, what-if search, quality tests, `TabularBinding` and the local API. LIME accepts words, but not missing numbers.
 - `TabularBinding` takes `categories` and `allow_missing`. `describe()` lists each column's kind and choices.
 - `stability` changes only numeric values that are present, and says so when there are none.
+- Studio's form has a drop-down for word columns and accepts missing values. Its CSV box accepts words, quotes and empty cells, and names the row and column that has a problem.
+- SHAP now gives the same answer every time for the same inputs. Before, repeated runs could differ noticeably on models with many columns. It also samples more as columns grow; set `max_evals` to change this. SHAP values will differ slightly from earlier versions.
+- `TabularBinding` accepts up to 100 columns and chooses the method when `methods` is not given: exact for up to 8 columns, SHAP above that.
+- Added `shap_regression` for regression models with many columns.
 - SHAP no longer prints a progress bar.
 - Results and identities for tables that hold only numbers are unchanged.
 

@@ -15,9 +15,9 @@ from .domains import (FeatureSemantics, Interpretation, DomainPlugin, Configurab
 __all__ += ["FeatureSemantics", "Interpretation", "DomainPlugin", "ConfigurableDomain",
             "DomainRegistry", "fraud_domain", "insurance_domain", "interpret"]
 from .regression import (RegressionAdapter, TorchRegressionAdapter, ForecastAdapter,
-                         RegressionAttribution, predict_value, explain_regression, make_lagged_supervised)
+                         RegressionAttribution, predict_value, explain_regression, shap_regression, make_lagged_supervised)
 __all__ += ['RegressionAdapter', 'TorchRegressionAdapter', 'ForecastAdapter',
-            'RegressionAttribution', 'predict_value', 'explain_regression', 'make_lagged_supervised']
+            'RegressionAttribution', 'predict_value', 'explain_regression', 'shap_regression', 'make_lagged_supervised']
 
 from .structured import OutputSpec, ExplanationBudget, ComponentEffect, StructuredExplanation, aggregate_structured
 from .text import explain_text

@@ -101,7 +101,7 @@ def check(browser, url, token, width, dest):
         if name == "global":
             page.fill("#csv", "amount_z,velocity_z,device_risk_z\n1,,2\n1,2,3")
             page.click("#run")
-            expect(page.locator("#error")).to_contain_text("row 2")
+            expect(page.locator("#error")).to_contain_text("Row 2")
             page.click("#sample")
         page.click("#run")
         expect(page.locator("#result")).to_contain_text(heading)

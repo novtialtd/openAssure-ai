@@ -1,4 +1,5 @@
 """Framework-independent, probability-targeted explanation primitives."""
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable
 import numpy as np
@@ -139,8 +140,56 @@ class Attribution:
         return rows
 
 
-def shap_explain(adapter, background, observations, target, max_background=40):
+_SHAP_LOCK = threading.Lock()
+SHAP_SEED = 42
+
+
+def shap_evaluations(features):
+    """Default sampling effort: at least 20 feature orderings, each used forwards and backwards."""
+    return max(500, 20 * (2 * features + 1))
+
+
+def _shap_rows(predict, bg, obs, max_evals):
+    """Sampled Shapley values per row as (values, baseline), and the evaluations used.
+
+    ``predict`` receives tables with the background's own column types. Every row
+    starts from the same seed, so a row gets the same answer each time, alone or in
+    a batch. SHAP seeds NumPy's global generator; its state is restored afterwards.
+    """
     import shap
+    bg, obs = align(bg, bg, obs)
+    words = category_columns(bg, obs)
+    codes = Codes(bg, obs) if words else None
+    if codes is not None:
+        check_numbers(bg, words)
+        check_numbers(obs, words)
+        bg, obs = codes.encode(bg), codes.encode(obs)
+    least = 2 * bg.shape[1] + 1
+    if max_evals is None:
+        max_evals = shap_evaluations(bg.shape[1])
+    if type(max_evals) is not int or not least <= max_evals <= 50000:
+        raise ValueError(f"max_evals must be an integer between {least} and 50000")
+    def call(x):
+        return predict(frame(x, bg.columns) if codes is None else codes.decode(x))
+    out = []
+    with _SHAP_LOCK:
+        state = np.random.get_state()
+        try:
+            for i in range(len(obs)):
+                explainer = shap.Explainer(call, bg, algorithm="permutation", seed=SHAP_SEED)
+                result = explainer(obs.iloc[[i]], max_evals=max_evals, silent=True)
+                out.append((np.asarray(result.values[0], dtype=float), float(np.asarray(result.base_values)[0])))
+        finally:
+            np.random.set_state(state)
+    return out, max_evals
+
+
+def shap_explain(adapter, background, observations, target, max_background=40, max_evals=None):
+    """Sampled Shapley values on the probability scale, repeatable for the same inputs.
+
+    ``max_evals`` sets the sampling effort. Raise it for steadier values; the
+    default grows with the number of columns (see ``shap_evaluations``).
+    """
     bg, obs = frame(background), frame(observations)
     if list(bg.columns) != list(obs.columns):
         raise ValueError("Feature schema mismatch")
@@ -151,18 +200,12 @@ def shap_explain(adapter, background, observations, target, max_background=40):
     bg = bg.iloc[:max_background]
     if bg.empty:
         raise ValueError("Background cannot be empty")
-    bg, obs = align(bg, bg, obs)
-    words = category_columns(bg, obs)
-    codes = Codes(bg, obs) if words else None
-    if codes is not None:
-        check_numbers(bg, words)
-        check_numbers(obs, words)
-        bg, obs = codes.encode(bg), codes.encode(obs)
-    def predict(x):
-        return score(adapter, frame(x, bg.columns) if codes is None else codes.decode(x), target)
-    explainer = shap.Explainer(predict, bg, algorithm="permutation")
-    result = explainer(obs, silent=True)
-    return [Attribution("shap", target, dict(zip(obs.columns, map(float, result.values[i]))), float(predict(obs.iloc[[i]])[0]), float(np.asarray(result.base_values)[i]), metadata={"scale": "probability", "additivity_residual": float(predict(obs.iloc[[i]])[0] - result.base_values[i] - result.values[i].sum())}) for i in range(len(obs))]
+    rows, evaluations = _shap_rows(lambda x: score(adapter, x, target), bg, obs, max_evals)
+    predictions = score(adapter, *align(bg, obs), target)
+    return [Attribution("shap", target, dict(zip(obs.columns, map(float, values))), float(p), baseline,
+                        metadata={"scale": "probability", "additivity_residual": float(p - baseline - values.sum()),
+                                  "evaluations": evaluations, "seed": SHAP_SEED})
+            for (values, baseline), p in zip(rows, predictions)]
 
 
 def lime_explain(adapter, background, observation, target, num_samples=1000, categorical_features=()):

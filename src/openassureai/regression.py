@@ -136,6 +136,27 @@ class RegressionAttribution:
                 'output_scale': 'native', 'metadata': self.metadata, 'summary': self.summary()}
 
 
+def shap_regression(adapter, background, observations, output=0, *, max_background=32, max_evals=None):
+    """Sampled Shapley contributions in native units, for up to 100 columns and 100 rows.
+
+    Use this when a model has too many columns for ``explain_regression``. The same
+    inputs always give the same result. Raise ``max_evals`` for steadier values.
+    """
+    from .core import SHAP_SEED, _shap_rows
+    bg, obs = _table(background), _table(observations)
+    if list(bg.columns) != list(obs.columns):
+        raise ValueError('Background and observation schema mismatch')
+    if bg.shape[1] > 100 or len(obs) > 100 or not 1 <= max_background <= 100:
+        raise ValueError('SHAP input exceeds the budget (100 rows, 100 features)')
+    bg = bg.iloc[:max_background]
+    rows, evaluations = _shap_rows(lambda x: predict_value(adapter, x, output), bg, obs, max_evals)
+    predictions = predict_value(adapter, align(bg, obs)[0], output)
+    return [RegressionAttribution('shap', output, dict(zip(bg.columns, map(float, values))), float(p), baseline,
+                                  {'background_rows': len(bg), 'feature_count': bg.shape[1],
+                                   'evaluations': evaluations, 'seed': SHAP_SEED})
+            for (values, baseline), p in zip(rows, predictions)]
+
+
 def explain_regression(adapter, background, observations, output=0, *, max_features=10, max_background=32):
     """Exact interventional Shapley contributions using empirical background rows.
 

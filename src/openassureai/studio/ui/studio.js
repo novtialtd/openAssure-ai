@@ -43,6 +43,7 @@ function stats(parent, entries) {
   parent.append(d);
 }
 const fmt = n => Number.isFinite(n) ? String(+n.toPrecision(5)) : "Unavailable";
+const show = v => v == null ? "Not known" : typeof v === "number" ? fmt(v) : String(v);
 const signed = n => (n > 0 ? "+" : "") + fmt(n);
 const score = n => model.task === "classification" ? fmt(100*n)+"%" : fmt(n);
 const nameOf = m => m.model_id+" · "+m.version;
@@ -207,6 +208,58 @@ function candidates() {
     JSON.stringify(m.features)===JSON.stringify(model.features) && m.targets.includes(selected()) &&
     m.methods.includes(model.methods[$("method").selectedIndex]));
 }
+const columnOf = f => model.columns?.find(c=>c.name===f) || {kind:"number",missing:false};
+const inputs = () => [...$("fields").querySelectorAll("input,select")];
+function inputFor(column) {
+  const words=column.kind==="category", input=node(words?"select":"input");
+  if (words) {
+    // Starts blank so that a word is always the user's own choice.
+    input.add(new Option("",""));
+    column.choices.forEach((c,i)=>input.add(new Option(String(c),String(i))));
+    if (column.missing) input.add(new Option("Not known","missing"));
+  } else {
+    input.type="number"; input.step="any";
+    if (column.missing) input.placeholder="Not known";
+  }
+  input.required=words || !column.missing;
+  input.disabled=isTable();
+  return input;
+}
+function readInput(column, input) {
+  if (column.kind!=="category") return input.value==="" ? null : input.valueAsNumber;
+  return input.value==="missing" ? null : column.choices[Number(input.value)];
+}
+function writeInput(column, input, value) {
+  if (column.kind!=="category") input.value=value ?? "";
+  else input.value=value==null ? "missing" : String(column.choices.indexOf(value));
+}
+function splitRow(text) {
+  const cells=[], pattern=/\s*(?:"((?:[^"]|"")*)"|([^",]*))\s*(,|$)/y;
+  for (;;) {
+    const match=pattern.exec(text);
+    if (!match) throw Error("Check the quotes");
+    cells.push(match[1]===undefined ? match[2].trim() : match[1].replaceAll('""','"'));
+    if (!match[3]) return cells;
+  }
+}
+const joinRow = values => values.map(v=>{
+  const s=v==null ? "" : String(v);
+  return /[",]|^\s|\s$/.test(s) ? '"'+s.replaceAll('"','""')+'"' : s;
+}).join(",");
+function readCell(f, text) {
+  const column=columnOf(f);
+  if (column.kind==="category") {
+    const choice=column.choices.find(c=>String(c)===text);
+    if (choice!==undefined) return choice;
+  }
+  if (text==="") {
+    if (column.missing) return null;
+    throw Error(f+" is empty");
+  }
+  if (column.kind==="category") throw Error(f+" does not accept “"+text.slice(0,40)+"”");
+  if (!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(text) || !Number.isFinite(Number(text))) throw Error(f+" needs a number");
+  return Number(text);
+}
 function configure() {
   clear();
   const next = workspace.models[$("model").selectedIndex];
@@ -215,9 +268,8 @@ function configure() {
     options("target", model.targets.map(t=>JSON.stringify(t)));
     options("method", model.methods);
     $("fields").replaceChildren(...model.features.map(f=>{
-      const label=node("label",f), input=node("input");
-      input.type="number"; input.step="any"; input.required=true; input.disabled=isTable();
-      label.append(input);
+      const label=node("label",f);
+      label.append(inputFor(columnOf(f)));
       return label;
     }));
     draftRows=[];
@@ -236,7 +288,7 @@ function configure() {
   const guide=panel(reason ? "Analysis unavailable" : "Start with a "+(isTable()?"dataset":"case"));
   guide.classList.add("guide");
   guide.prepend(node("div",null,"art"));
-  guide.append(node("p",reason || (isTable() ? "Enter a numeric CSV with these exact columns. Use a representative sample for meaningful results." : "Enter the features in model units or try synthetic inputs. Values are shared across analyses of this version.")));
+  guide.append(node("p",reason || (isTable() ? "Enter a CSV with these exact columns. Use a representative sample for meaningful results." : "Enter the features in model units or try synthetic inputs. Values are shared across analyses of this version.")));
   line(guide,"Task",model.task);
   line(guide,"Output",model.task==="classification"?"Target probability":"Native units");
   line(guide,"Features",model.features.join(", "));
@@ -252,14 +304,15 @@ function rows() {
   if(page==="bench" && lines.length>8)throw Error("Select up to eight rows for a benchmark.");
   if (lines.length<2 || lines.length>200) throw Error("Enter 2–200 data rows.");
   const parsed=lines.map((s,i)=>{
-    const cells=s.split(",").map(v=>v.trim());
-    let outcome,group;
+    const problem=reason=>Error("Row "+(i+2)+": "+reason+".");
+    let cells,outcome,group,values;
+    try { cells=splitRow(s); } catch(e) { throw problem(e.message); }
     if(page==="cohorts"){
       outcome=cells.pop(); group=cells.pop();
-      if(!group || !["0","1"].includes(outcome))throw Error("Invalid group or outcome on row "+(i+2));
+      if(!group || !["0","1"].includes(outcome))throw problem("invalid group or outcome");
     }
-    if (cells.length!==model.features.length || cells.some(v=>!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(v) || !Number.isFinite(Number(v)))) throw Error("Check numeric cells on row "+(i+2)+".");
-    const values=Object.fromEntries(model.features.map((f,j)=>[f,Number(cells[j])]));
+    if (cells.length!==model.features.length) throw problem("expected "+model.features.length+" columns");
+    try { values=Object.fromEntries(model.features.map((f,j)=>[f,readCell(f,cells[j])])); } catch(e) { throw problem(e.message); }
     return page==="cohorts"?{values,group,outcome:Number(outcome)}:values;
   });
   if(page==="cohorts"){
@@ -290,9 +343,12 @@ $("sample").onclick = () => {
   clear();
   if(isTable()){
     $("file").value="";
-    $("csv").value=[headerFor(page),...Array.from({length:page==="cohorts"?80:page==="bench"?6:24},(_,i)=>model.features.map((_,j)=>Math.sin((i+1)*(j+1)).toFixed(4)).join(",")+(page==="cohorts"?","+ (i<40?"North":"South")+","+Number(Math.sin(i+1)>(i<40?0.1:0.5)):""))].join("\n");
+    $("csv").value=[headerFor(page),...Array.from({length:page==="cohorts"?80:page==="bench"?6:24},(_,i)=>joinRow(model.features.map((f,j)=>columnOf(f).kind==="category"?columnOf(f).choices[(i+j)%columnOf(f).choices.length]:Math.sin((i+1)*(j+1)).toFixed(4)))+(page==="cohorts"?","+ (i<40?"North":"South")+","+Number(Math.sin(i+1)>(i<40?0.1:0.5)):""))].join("\n");
     $("csv").oninput();
-  } else $("fields").querySelectorAll("input").forEach((el,i)=>el.value=(model.task==="classification"?[.4,-.5,.06]:[.6,.3,.2])[i%3]);
+  } else inputs().forEach((el,i)=>{
+    const column=columnOf(model.features[i]);
+    writeInput(column,el,column.kind==="category"?column.choices[i%column.choices.length]:(model.task==="classification"?[.4,-.5,.06]:[.6,.3,.2])[i%3]);
+  });
 };
 function chart(parent, entries, unsigned=false) {
   const max = Math.max(...entries.map(([,v])=>Math.abs(v))) || 1;
@@ -373,7 +429,7 @@ function alternatives(r) {
   if(!r.alternatives.length)d.append(node("p","Search ended with status "+r.status+". A limited search cannot prove that no alternative exists."));
   r.alternatives.forEach((a,i)=>{
     d.append(node("h3","Option "+(i+1)+" · "+score(a.target_score)));
-    for(const f of model.features)if(a.values[f]!==r.original[f])line(d,f,fmt(r.original[f])+" → "+fmt(a.values[f]));
+    for(const f of model.features)if(a.values[f]!==r.original[f])line(d,f,show(r.original[f])+" → "+show(a.values[f]));
     line(d,"Edit cost",fmt(a.edit_cost));
   });
   d.append(node("p",r.message));
@@ -391,7 +447,7 @@ $("analysis").onsubmit=e=>{
   perform(async()=>{
     $("result").replaceChildren(node("p","Computing results…","box"));
     const target=selected(), method=model.methods[$("method").selectedIndex];
-    const values=Object.fromEntries(model.features.map((f,i)=>[f,$("fields").querySelectorAll("input")[i].valueAsNumber]));
+    const fields=inputs(), values=Object.fromEntries(model.features.map((f,i)=>[f,readInput(columnOf(f),fields[i])]));
     const call=(m,action,body)=>request("/v1/models/"+encodeURIComponent(m.model_id)+"/"+encodeURIComponent(m.version)+"/"+action,{target,...body});
     const explain=m=>call(m,"explain",{values,method,audit:true});
     const other=candidates()[$("other").selectedIndex];
@@ -441,7 +497,7 @@ $("draft").onsubmit=e=>{
   e.preventDefault();
   const intro=$("printSummary");
   intro.replaceChildren(node("h1",$("reportTitle").value),node("p",report.created_at),node("div",$("notes").value));
-  if($("include").checked && report.inputs)for(const [k,v] of Object.entries(report.inputs))line(intro,k,v);
+  if($("include").checked && report.inputs)for(const [k,v] of Object.entries(report.inputs))line(intro,k,v ?? "Not known");
   $("composer").close();
   $("analysis").before(intro);
   intro.hidden=false; window.print(); intro.hidden=true;
@@ -584,9 +640,9 @@ function openItem(id){
         $("target").selectedIndex=m.targets.indexOf(item.data.target);
         if(isCase){
           $("method").selectedIndex=m.methods.indexOf(item.data.method);
-          $("fields").querySelectorAll("input").forEach((el,j)=>el.value=row[m.features[j]]);
+          inputs().forEach((el,j)=>writeInput(columnOf(m.features[j]),el,row[m.features[j]]));
         }else{
-          $("csv").value=[headerFor(page),...item.data.rows.map(r=>m.features.map(f=>r[f]).join(","))].join("\n");
+          $("csv").value=[headerFor(page),...item.data.rows.map(r=>joinRow(m.features.map(f=>r[f])))].join("\n");
           $("csv").oninput();
         }
         configure();

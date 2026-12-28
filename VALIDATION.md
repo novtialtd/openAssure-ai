@@ -6,8 +6,8 @@ Results for `openassureai` 2.0.0rc15, measured on 27 and 28 December 2026.
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11 and 3.12, all optional packages | 333 passed on each |
-| Windows, Python 3.12, all optional packages | 333 passed |
+| Ubuntu, Python 3.11 and 3.12, all optional packages | 341 passed on each |
+| Windows, Python 3.12, all optional packages | 341 passed |
 | Ubuntu, Python 3.12, required packages only | 284 passed, 22 skipped |
 | Studio in Chromium at 1440, 820 and 390 px | Passed |
 | Known vulnerabilities in installed packages | None found |
@@ -17,7 +17,7 @@ Results for `openassureai` 2.0.0rc15, measured on 27 and 28 December 2026.
 
 | Check | Result |
 | --- | --- |
-| Test suite, warnings as errors, inventory verified | 333 passed, none skipped |
+| Test suite, warnings as errors, inventory verified | 341 passed, none skipped |
 | Studio in Chromium at 1440, 820 and 390 px | Passed |
 | All ten example scripts except Studio, which has its own browser check | Ran without warnings |
 | Lint (`ruff`, CI rules) and security scan (`bandit`) on `src` | Clean |
