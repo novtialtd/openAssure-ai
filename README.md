@@ -70,6 +70,7 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 | Your model | Wrap it with | Python | Studio |
 |---|---|---|---|
 | Table classifier, scikit-learn style (`predict_proba` or `decision_function`) | `SklearnAdapter` | Yes | Yes |
+| XGBoost, through `XGBClassifier` or `XGBRegressor` | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
 | Table classifier in PyTorch | `TorchAdapter` | Yes | Yes |
 | Table regression, scikit-learn style or PyTorch | `RegressionAdapter`, `TorchRegressionAdapter` | Yes | Yes |
 | Forecast built on past values | `ForecastAdapter` | Yes | No |
@@ -85,7 +86,8 @@ table models take numbers only.
 - LIME does not accept missing numbers. Use SHAP or the exact method.
 - Models can have up to 100 columns. The exact method handles up to 8 in Studio and 12 in Python. Larger models use SHAP, which samples and so gives close estimates.
 - Pair interactions need the exact method.
-- XGBoost, LightGBM, CatBoost and Hugging Face models have not been tested.
+- XGBoost's lower-level `Booster` objects are not supported. Use its scikit-learn style classes.
+- LightGBM, CatBoost and Hugging Face models have not been tested.
 - It does not explain answers from chat models such as GPT or Claude.
 - Date columns must be turned into numbers or words first.
 - It is a release candidate, not yet on PyPI, and has not been tested on macOS or Python 3.13 and later.

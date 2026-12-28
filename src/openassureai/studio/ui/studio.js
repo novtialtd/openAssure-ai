@@ -225,6 +225,15 @@ function inputFor(column) {
   input.disabled=isTable();
   return input;
 }
+const LONG = 10;
+function filterInputs() {
+  const text=$("find").value.trim().toLowerCase();
+  [...$("fields").children].forEach((label,i)=>label.hidden=!model.features[i].toLowerCase().includes(text));
+}
+$("find").oninput = e => { e.stopPropagation(); filterInputs(); };
+$("find").onkeydown = e => { if (e.key==="Enter") e.preventDefault(); };
+// A box that needs a value must be visible, or the browser cannot point to it.
+$("fields").addEventListener("invalid",()=>{ $("find").value=""; filterInputs(); },true);
 function readInput(column, input) {
   if (column.kind!=="category") return input.value==="" ? null : input.valueAsNumber;
   return input.value==="missing" ? null : column.choices[Number(input.value)];
@@ -272,11 +281,14 @@ function configure() {
       label.append(inputFor(columnOf(f)));
       return label;
     }));
+    $("find").value="";
+    $("fields").classList.toggle("long",model.features.length>LONG);
     draftRows=[];
     $("csv").value = headerFor(page)+"\n";
     $("file").value = "";
     $("preview").textContent = "";
   }
+  $("findLabel").hidden=isTable() || model.features.length<=LONG;
   options("other", candidates().map(nameOf));
   let reason = "";
   if (!workspace.scopes.includes("explain")) reason="Read-only access. An explain scope is required.";
@@ -350,15 +362,28 @@ $("sample").onclick = () => {
     writeInput(column,el,column.kind==="category"?column.choices[i%column.choices.length]:(model.task==="classification"?[.4,-.5,.06]:[.6,.3,.2])[i%3]);
   });
 };
-function chart(parent, entries, unsigned=false) {
+function chart(parent, entries, unsigned=false, limit=Infinity) {
+  // Rows past the limit stay in the page so that a printed report has them all.
+  const rest=[];
   const max = Math.max(...entries.map(([,v])=>Math.abs(v))) || 1;
-  for (const [label,v] of entries) {
+  for (const [i,[label,v]] of entries.entries()) {
     line(parent,label,unsigned?fmt(v):signed(v));
+    const row=parent.lastElementChild;
     const bar=node("div",null,"bar"), p=node("progress",null,unsigned?"full":v<0?"neg":"");
     p.max=max; p.value=Math.abs(v);
     p.setAttribute("aria-label",label+" magnitude "+fmt(p.value));
     bar.append(p); parent.append(bar);
+    if (i>=limit) rest.push(row,bar);
   }
+  if (!rest.length) return;
+  rest.forEach(el=>el.classList.add("extra"));
+  const all=action("Show all "+entries.length+" features",()=>{
+    rest.forEach(el=>el.classList.remove("extra"));
+    rest[0].tabIndex=-1; rest[0].focus();
+    all.remove();
+  });
+  all.classList.add("showAll");
+  parent.append(all);
 }
 function interactionMap(d, r) {
   const features = Object.keys(r.attribution.values);
@@ -396,7 +421,7 @@ function local(r) {
   const a=r.attribution, d=panel("Prediction breakdown"); d.classList.add("prediction");
   stats(d,[["Prediction",score(r.model.prediction)],["Baseline",a.baseline==null?"Unavailable":score(a.baseline)],["Leading feature",a.summary[0]?.contribution?a.summary[0].feature:"None"]]);
   d.append(node("h3","Feature contributions"),node("p",a.method.replaceAll("_"," ")+" · Negative effects extend left, positive effects right. Bar lengths are relative to the largest effect."));
-  chart(d,a.summary.map(f=>[f.feature,f.contribution]));
+  chart(d,a.summary.map(f=>[f.feature,f.contribution]),false,LONG);
   const lead=a.summary[0];
   if(lead?.contribution) d.append(node("p",lead.feature+" has the largest absolute contribution, accounting for "+fmt(lead.magnitude_share_pct)+"% of total contribution magnitude. This is not a percentage of prediction accuracy."));
   if(a.method.toLowerCase().includes("lime")) d.append(node("p","LIME weights describe a local approximation. They may not sum to the prediction."));
@@ -438,7 +463,7 @@ function alternatives(r) {
 function globalView(r){
   const d=panel("Permutation sensitivity");
   d.append(node("p",r.samples+" rows · Mean absolute probability change after shuffling each feature independently. Correlated features can distort this measure."));
-  chart(d,Object.entries(r.importance),true);
+  chart(d,Object.entries(r.importance),true,LONG);
   return d;
 }
 $("analysis").onsubmit=e=>{
@@ -655,7 +680,7 @@ function openItem(id){
       if(isCase){
         const r=item.result;
         d.append(node("h3","Saved prediction · "+fmt(r.model.prediction)+" "+r.model.output_scale));
-        chart(d,r.attribution.summary.map(f=>[f.feature,f.contribution]));
+        chart(d,r.attribution.summary.map(f=>[f.feature,f.contribution]),false,LONG);
         line(d,"Report ID",r.report_id);
       }else line(d,"Saved rows",item.data.rows.length);
       const details=node("details");

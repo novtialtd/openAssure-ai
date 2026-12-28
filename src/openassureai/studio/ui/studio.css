@@ -64,6 +64,10 @@ main{padding:21px}}
 @media print{aside,#editor,#export,.toolbar,#error,details{display:none!important}#shell,.grid{display:block}.box,.line{break-inside:avoid}main{padding:0}*{print-color-adjust:exact}}
 figure{background:#f6f9fc;margin:12px 0;padding:14px;border-radius:10px;text-align:center;break-inside:avoid}figure svg{display:block;width:100%;max-width:360px;margin:auto}figcaption{color:#36516a;font-size:14px;font-weight:600}
 /* Studio 14 */
+#fields.long{max-height:470px;overflow-y:auto;padding-right:10px;margin:14px 0;border:solid var(--line);border-width:1px 0}
+.showAll{margin:16px 0}
+@media screen{.extra{display:none!important}}
+@media print{.showAll{display:none}}
 :root{--blue:#125d55;--muted:#556778;--line:#dde5e8;background:#f5f7f8;color:#142c39;font-family:Inter,"Segoe UI",Arial,sans-serif;letter-spacing:-.01em}
 .brand{letter-spacing:-.8px;font-size:21px;gap:5px;white-space:nowrap}
 .brand span{color:#72d6bb;font-weight:500}

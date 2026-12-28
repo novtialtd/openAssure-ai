@@ -39,7 +39,7 @@ def main():
             "https://download.pytorch.org/whl/cpu",
             "torch",
         )
-        run("-m", "pip", "install", ".[all,dev]")
+        run("-m", "pip", "install", ".[all,dev,integrations]")
         run("tools/verify_dependencies.py", str(report), str(audit))
         run(
             "-m",

@@ -339,5 +339,10 @@
   "tests/test_torch_structured.py::test_gradcam_reused_layer_and_state": "standard",
   "tests/test_torch_structured.py::test_gradcam_under_no_grad_and_inference_mode": "standard",
   "tests/test_torch_structured.py::test_graph_adapter_invalid_width_and_scope": "standard",
-  "tests/test_torch_structured.py::test_torch_text_model_state_and_readonly": "standard"
+  "tests/test_torch_structured.py::test_torch_text_model_state_and_readonly": "standard",
+  "tests/test_xgboost.py::test_classifier_with_words_and_missing_values": "standard",
+  "tests/test_xgboost.py::test_native_booster_needs_the_scikit_learn_class": "standard",
+  "tests/test_xgboost.py::test_numeric_classifier_with_every_method": "standard",
+  "tests/test_xgboost.py::test_regression_small_and_large": "standard",
+  "tests/test_xgboost.py::test_three_classes": "standard"
 }

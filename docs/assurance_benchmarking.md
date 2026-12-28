@@ -184,7 +184,7 @@ model behavior and reference hashes. Review/redact before sharing.
 ## Reproduce the included experiment
 
 ```bash
-python -m pip install -e ".[all,dev]"
+python -m pip install -e ".[all,dev,integrations]"
 python -m pytest -q -W error --require-full --without-postgres
 python examples/assurance_benchmark.py --torch
 ```

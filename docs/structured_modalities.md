@@ -162,7 +162,7 @@ contain sensitive labels or graph identifiers; redact using an application
 boundary before sharing.
 
 ```powershell
-python -m pip install -e ".[all,dev]"
+python -m pip install -e ".[all,dev,integrations]"
 python -m pytest -q -W error --require-full --without-postgres
 python examples/structured_modalities.py --torch
 ```
