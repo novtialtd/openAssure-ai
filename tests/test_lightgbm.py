@@ -74,11 +74,22 @@ def test_three_classes():
 
 def test_regression_small_and_large():
     x, _ = table(columns=4)
-    adapter = RegressionAdapter(lightgbm.LGBMRegressor(**SETTINGS).fit(x, 100 * x.f0 + 20 * x.f1))
-    for i in (250, 251, 252):  # Close to the formula the model learned from.
+    y = 100 * x.f0 + 20 * x.f1
+    model = lightgbm.LGBMRegressor(**SETTINGS).fit(x, y)
+    adapter = RegressionAdapter(model)
+    error = model.predict(x) - y  # How far the model itself is from the formula.
+    lowest = int(x.f0.argmin())
+    for i in (*np.flatnonzero((x.f0.abs() < 1) & (x.f1.abs() < 1))[:5], lowest):
         moved = x.iloc[i] - x.head(32).mean()
+        formula = {"f0": 100 * moved.f0, "f1": 20 * moved.f1, "f2": 0, "f3": 0}
         found = explain_regression(adapter, x.head(32), x.iloc[[i]])[0].values
-        assert found == pytest.approx({"f0": 100 * moved.f0, "f1": 20 * moved.f1, "f2": 0, "f3": 0}, abs=10)
+        if i == lowest:
+            # LightGBM averages at least 20 rows, so it flattens the extremes. The
+            # explanation must follow the model, not the formula.
+            assert abs(error[i]) > 20
+            assert found["f0"] - formula["f0"] == pytest.approx(error[i] - error[:32].mean(), abs=5)
+        else:
+            assert found == pytest.approx(formula, abs=10)
     exact = explain_regression(adapter, x.head(32), x.iloc[[250]])[0]
     assert shap_regression(adapter, x.head(32), x.iloc[[250]])[0].values == pytest.approx(exact.values, abs=1)
     x, _ = table(columns=40)

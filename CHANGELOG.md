@@ -10,6 +10,8 @@
 - `TabularBinding` accepts up to 100 columns and chooses the method when `methods` is not given: exact for up to 8 columns, SHAP above that.
 - Studio is easier to use with more than 10 columns: find an input by name, scroll inputs without losing the Run button, and see the top 10 features first. Printed reports still list every feature.
 - Tested with XGBoost, including word columns, missing values, several classes and regression.
+- Tested with LightGBM, in a separate CI job because its current release has an unfixed vulnerability. See the README's known limits.
+- Tested with Hugging Face text classifiers (BERT, DistilBERT, RoBERTa) and image classifiers (ViT, ResNet), and with a trained sentiment model.
 - Added `shap_regression` for regression models with many columns.
 - SHAP no longer prints a progress bar.
 - Results and identities for tables that hold only numbers are unchanged.

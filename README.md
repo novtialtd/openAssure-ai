@@ -71,11 +71,14 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 |---|---|---|---|
 | Table classifier, scikit-learn style (`predict_proba` or `decision_function`) | `SklearnAdapter` | Yes | Yes |
 | XGBoost, through `XGBClassifier` or `XGBRegressor` | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
+| LightGBM, through `LGBMClassifier` or `LGBMRegressor` (see [known limits](#known-limits)) | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
 | Table classifier in PyTorch | `TorchAdapter` | Yes | Yes |
 | Table regression, scikit-learn style or PyTorch | `RegressionAdapter`, `TorchRegressionAdapter` | Yes | Yes |
 | Forecast built on past values | `ForecastAdapter` | Yes | No |
 | Text classifier | `explain_text`, `TorchTextAdapter` | Yes | No |
 | Image classifier | `explain_image`, `grad_cam`, `TorchVisionAdapter` | Yes | No |
+| Hugging Face text classifier (tested: BERT, DistilBERT, RoBERTa) | `explain_text`, `TorchTextAdapter` | Yes | No |
+| Hugging Face image classifier (tested: ViT, ResNet) | `explain_image`, `TorchVisionAdapter`; `grad_cam` for ResNet | Yes | No |
 | Graph model | `explain_graph`, `TorchGraphAdapter` | Yes | No |
 
 Tables can hold numbers, words and missing values, if your model accepts them. PyTorch
@@ -86,8 +89,10 @@ table models take numbers only.
 - LIME does not accept missing numbers. Use SHAP or the exact method.
 - Models can have up to 100 columns. The exact method handles up to 8 in Studio and 12 in Python. Larger models use SHAP, which samples and so gives close estimates.
 - Pair interactions need the exact method.
-- XGBoost's lower-level `Booster` objects are not supported. Use its scikit-learn style classes.
-- LightGBM, CatBoost and Hugging Face models have not been tested.
+- XGBoost's and LightGBM's lower-level `Booster` objects are not supported. Use their scikit-learn style classes.
+- LightGBM up to 4.7.0, the latest at the time of writing, has a vulnerability with no fix yet ([CVE-2026-92786](https://nvd.nist.gov/vuln/detail/CVE-2026-92786)): a crafted model file can corrupt memory. Only load LightGBM model files you trust. This package does not install LightGBM.
+- Other Hugging Face model types have not been tested. You load the model and tokenizer yourself; this package downloads nothing.
+- CatBoost has not been tested.
 - It does not explain answers from chat models such as GPT or Claude.
 - Date columns must be turned into numbers or words first.
 - It is a release candidate, not yet on PyPI, and has not been tested on macOS or Python 3.13 and later.
