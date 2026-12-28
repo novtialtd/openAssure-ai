@@ -1,0 +1,17 @@
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.hypothesis
+.coverage
+build
+dist
+demo_reports
+evidence
+enterprise-data
+config
+*.zip
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env

@@ -1,0 +1,25 @@
+# Security policy
+
+OpenAssure AI is a library with an optional local, single-user Studio.
+Studio listens on your own computer only. Do not expose it to a network. Load only
+models you trust, and keep saved Studio files private because they are not encrypted.
+
+To report a suspected vulnerability, use Security > Report a vulnerability on
+GitHub. If that is not available, open an issue that asks for a private contact
+and gives no details. Do not
+post exploit details, credentials or customer records in public issues.
+Include the affected version, a minimal synthetic reproduction, impact and
+suggested mitigation where possible.
+
+## Release controls
+
+Run the verifier against a fresh installation. The supported reference profile
+excludes Pillow. CPU PyTorch uses a public-version advisory lookup plus
+independent matching of the pip installation report to the public wheel index
+and installed RECORD checks. These checks cannot detect every native library
+issue, compromised index, or coordinated RECORD and file modification.
+Results apply to the audited versions only. Repeat the checks before release.
+
+Use trusted model and policy manifests, independently retained ledger heads
+and trusted signing keys. Signed reports record an earlier decision. Require a
+fresh live gate before deployment. Never use credentials from a demo in production.

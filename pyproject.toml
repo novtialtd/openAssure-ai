@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "openassureai"
+version = "2.0.0rc15"
+description = "Open-source assurance for AI models: explain, test and monitor model decisions"
+readme = "README.md"
+authors = [{ name = "NOVTIA LTD" }]
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "LICENSE-LIME.txt"]
+dependencies = ["scipy>=1.10", "numpy>=1.24", "pandas>=1.5", "scikit-learn>=1.2", "networkx>=3.0"]
+[project.urls]
+Repository = "https://github.com/novtialtd/openAssure-ai"
+Issues = "https://github.com/novtialtd/openAssure-ai/issues"
+Changelog = "https://github.com/novtialtd/openAssure-ai/blob/main/CHANGELOG.md"
+[project.optional-dependencies]
+shap = ["shap>=0.44"]
+lime = ["scipy>=1.10"]
+torch = ["torch>=2.0", "filelock>=4.3"]
+studio = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.8,<3"]
+evidence = ["cryptography>=44,<51"]
+all = ["shap>=0.44", "torch>=2.0", "filelock>=4.3", "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.8,<3", "cryptography>=44,<51"]
+browser-test = ["playwright>=1.50,<2"]
+dev = ["pytest>=7", "build>=1", "pytest-cov>=4", "hypothesis>=6", "pip-audit>=2", "httpx>=0.27,<1"]
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.setuptools.package-data]
+"openassureai.studio" = ["ui/*.html", "ui/*.js", "ui/*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Tests use asyncio.run, so AnyIO's plugin is not needed.
+addopts = "-p no:anyio"
+
+[tool.coverage.run]
+source = ["openassureai"]
+branch = true

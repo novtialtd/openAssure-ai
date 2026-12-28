@@ -1,0 +1,1504 @@
+{
+ "key_id": "demo-ephemeral-key",
+ "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAhU57//X5Twp/Yh5Ivs8HnfyR3aSGjElA7sThntcV/4k=\n-----END PUBLIC KEY-----\n",
+ "checked_at": "2026-12-27T20:13:26.118528+00:00",
+ "bundle": {
+  "evidence": {
+   "case": {
+    "approvals": [
+     {
+      "at": "2026-12-27T20:13:24.614527+00:00",
+      "decision": "approve",
+      "principal": "reviewer-a",
+      "reason": "Synthetic independent evidence review"
+     },
+     {
+      "at": "2026-12-27T20:13:24.677528+00:00",
+      "decision": "approve",
+      "principal": "reviewer-b",
+      "reason": "Synthetic independent evidence review"
+     }
+    ],
+    "approved_at": "2026-12-27T20:13:24.677528+00:00",
+    "artifact_sha256": "b73102350069790b77064945952454a71bd3558421259cbb3211bddc68cfccfb",
+    "case_id": "stable-release",
+    "contract_id": "2a4950e19a9abdb43775eae1d673dc9694ab10522dfe71d425c19738bdcc465f",
+    "evidence": [
+     {
+      "baseline": {
+       "cohort": "retail",
+       "end": "2026-12-13T20:13:18.498392+00:00",
+       "model_version": "baseline",
+       "start": "2026-12-06T20:13:18.498392+00:00"
+      },
+      "cohort": "retail",
+      "current": {
+       "cohort": "retail",
+       "end": "2026-12-20T20:13:18.498392+00:00",
+       "model_version": "stable",
+       "start": "2026-12-13T20:13:18.498392+00:00"
+      },
+      "event_head": {
+       "sequence": 31,
+       "sha256": "ee8fedce0228ec6c2c52f614b70f86c66ee84af1481341b302bb61800a8d88cb"
+      },
+      "evidence_head": {
+       "sequence": 30,
+       "sha256": "2269f92276524da8bc1ef37aeff2ab2fdaaf9b3f1ecbdb5a34f9c1e9852cc8d5"
+      },
+      "job_id": "stable-retail",
+      "late_evidence": false,
+      "release_decision": {
+       "evidence_gates": [
+        {
+         "metric": "baseline_count",
+         "minimum": 4,
+         "status": "pass",
+         "value": 4.0
+        },
+        {
+         "metric": "baseline_attribution_coverage",
+         "minimum": 0.8,
+         "status": "pass",
+         "value": 1.0
+        },
+        {
+         "metric": "current_count",
+         "minimum": 4,
+         "status": "pass",
+         "value": 4.0
+        },
+        {
+         "metric": "current_attribution_coverage",
+         "minimum": 0.8,
+         "status": "pass",
+         "value": 1.0
+        }
+       ],
+       "interpretation": "Application-defined monitoring evidence decision; not certification or enforcement.",
+       "policy": {
+        "min_assurance_coverage": 0.8,
+        "min_attribution_coverage": 0.8,
+        "min_samples": 4,
+        "policy_id": "fraud-explanation-quality-v1",
+        "rules": [
+         {
+          "metric": "distribution_jsd",
+          "operator": "<=",
+          "threshold": 0.15
+         }
+        ]
+       },
+       "policy_sha256": "a924f66696a41352d58c15067ac1c4a58f52f6919770dc6eed1e75366974030f",
+       "report_sha256": "d7a66216c3408df45cda2d16b14381b887e098471eed724bae2147ea05d94320",
+       "rules": [
+        {
+         "metric": "distribution_jsd",
+         "operator": "<=",
+         "status": "pass",
+         "threshold": 0.15,
+         "value": 0.0
+        }
+       ],
+       "schema_version": "1.0",
+       "status": "pass",
+       "threshold_status": "pass"
+      },
+      "report_sha256": "d7a66216c3408df45cda2d16b14381b887e098471eed724bae2147ea05d94320",
+      "review_status": "pass"
+     },
+     {
+      "baseline": {
+       "cohort": "small-business",
+       "end": "2026-12-13T20:13:18.498392+00:00",
+       "model_version": "baseline",
+       "start": "2026-12-06T20:13:18.498392+00:00"
+      },
+      "cohort": "small-business",
+      "current": {
+       "cohort": "small-business",
+       "end": "2026-12-20T20:13:18.498392+00:00",
+       "model_version": "stable",
+       "start": "2026-12-13T20:13:18.498392+00:00"
+      },
+      "event_head": {
+       "sequence": 32,
+       "sha256": "56876d9c0473372149d5c41e22f8c00664bdff814c89eae0a81ad1af5338a898"
+      },
+      "evidence_head": {
+       "sequence": 31,
+       "sha256": "ee8fedce0228ec6c2c52f614b70f86c66ee84af1481341b302bb61800a8d88cb"
+      },
+      "job_id": "stable-small-business",
+      "late_evidence": false,
+      "release_decision": {
+       "evidence_gates": [
+        {
+         "metric": "baseline_count",
+         "minimum": 4,
+         "status": "pass",
+         "value": 4.0
+        },
+        {
+         "metric": "baseline_attribution_coverage",
+         "minimum": 0.8,
+         "status": "pass",
+         "value": 1.0
+        },
+        {
+         "metric": "current_count",
+         "minimum": 4,
+         "status": "pass",
+         "value": 4.0
+        },
+        {
+         "metric": "current_attribution_coverage",
+         "minimum": 0.8,
+         "status": "pass",
+         "value": 1.0
+        }
+       ],
+       "interpretation": "Application-defined monitoring evidence decision; not certification or enforcement.",
+       "policy": {
+        "min_assurance_coverage": 0.8,
+        "min_attribution_coverage": 0.8,
+        "min_samples": 4,
+        "policy_id": "fraud-explanation-quality-v1",
+        "rules": [
+         {
+          "metric": "distribution_jsd",
+          "operator": "<=",
+          "threshold": 0.15
+         }
+        ]
+       },
+       "policy_sha256": "a924f66696a41352d58c15067ac1c4a58f52f6919770dc6eed1e75366974030f",
+       "report_sha256": "785f380b3d4c25773e56569bf4b59ddea46c1e9f4a43fb91d9346ae688ffe910",
+       "rules": [
+        {
+         "metric": "distribution_jsd",
+         "operator": "<=",
+         "status": "pass",
+         "threshold": 0.15,
+         "value": 0.0
+        }
+       ],
+       "schema_version": "1.0",
+       "status": "pass",
+       "threshold_status": "pass"
+      },
+      "report_sha256": "785f380b3d4c25773e56569bf4b59ddea46c1e9f4a43fb91d9346ae688ffe910",
+      "review_status": "pass"
+     }
+    ],
+    "evidence_status": "pass",
+    "evidence_valid_until": "2027-01-12T20:13:18.498392+00:00",
+    "expires_at": "2026-12-28T20:13:24.677528+00:00",
+    "governance_head": {
+     "sequence": 8,
+     "sha256": "c6a0477a9c3a7ac322aa103180c1fd52a909099d7ada1771a4c781e4ab83b5c1"
+    },
+    "missing_cohorts": [],
+    "model_id": "synthetic-fraud",
+    "model_version": "stable",
+    "monitoring_head": {
+     "sequence": 32,
+     "sha256": "56876d9c0473372149d5c41e22f8c00664bdff814c89eae0a81ad1af5338a898"
+    },
+    "policy_id": "fraud-explanation-quality-v1",
+    "policy_sha256": "6090044551cdd302076a4e0460e6d7801c4dfb670de89530562ba184640086be",
+    "reasons": [],
+    "rejected_at": null,
+    "review_ids": [
+     "stable-retail",
+     "stable-small-business"
+    ],
+    "revoked_at": null,
+    "status": "approved",
+    "subgroup": {
+     "comparisons": [
+      {
+       "checks": [
+        {
+         "metric": "distribution_jsd",
+         "operator": "<=",
+         "status": "pass",
+         "threshold": 0.1,
+         "value": 0.0
+        }
+       ],
+       "left_cohort": "retail",
+       "metrics": {
+        "distribution_jsd": {
+         "status": "measured",
+         "value": 0.0
+        },
+        "distribution_tv": {
+         "status": "measured",
+         "value": 0.0
+        },
+        "prediction_ks": {
+         "status": "measured",
+         "value": 0.0
+        },
+        "signed_profile_shift": {
+         "status": "measured",
+         "value": 0.0
+        },
+        "top_k_profile_overlap": {
+         "status": "measured",
+         "value": 1.0
+        }
+       },
+       "right_cohort": "small-business",
+       "status": "pass",
+       "top_feature_differences": [
+        {
+         "feature": "amount_z",
+         "left_share": 0.9782235953948233,
+         "left_signed_share": 0.9782235953948233,
+         "right_share": 0.9782235953948233,
+         "right_signed_share": 0.9782235953948233,
+         "share_delta": 0.0
+        },
+        {
+         "feature": "device_risk_z",
+         "left_share": 0.019644342554261715,
+         "left_signed_share": 0.019644342554261715,
+         "right_share": 0.019644342554261715,
+         "right_signed_share": 0.019644342554261715,
+         "share_delta": 0.0
+        },
+        {
+         "feature": "velocity_z",
+         "left_share": 0.0021320620509149976,
+         "left_signed_share": -0.0021320620509149976,
+         "right_share": 0.0021320620509149976,
+         "right_signed_share": -0.0021320620509149976,
+         "share_delta": 0.0
+        }
+       ]
+      }
+     ],
+     "contract": {
+      "audit_config_sha256": "7fad6738327c33678797d976bb28422ba52124fe9b16398e3353e678e75762ed",
+      "context_sha256": "bb6c8dbd3a9f9b386d47fa3f2afa8b2fc8c366e75587b4286b89a017dceb758f",
+      "explanation_version": "a7a46bd076826f8603a396709759e3c715f2d9e705183336570a9bcd8729acd2",
+      "keys": [
+       "amount_z",
+       "device_risk_z",
+       "velocity_z"
+      ],
+      "method": "exact_probability_shapley",
+      "modality": "tabular",
+      "model_id": "synthetic-fraud",
+      "output_scale": "probability",
+      "reference_sha256": "bca09410b98c65052ca0c44ab1a26370535b618dc0a1c5de953de33b312df964",
+      "semantics": "signed",
+      "target": 1
+     },
+     "contract_id": "2a4950e19a9abdb43775eae1d673dc9694ab10522dfe71d425c19738bdcc465f",
+     "end": "2026-12-20T20:13:18.498392+00:00",
+     "evidence_head": {
+      "sequence": 32,
+      "sha256": "56876d9c0473372149d5c41e22f8c00664bdff814c89eae0a81ad1af5338a898"
+     },
+     "groups": [
+      {
+       "attribution_coverage": 1.0,
+       "blockers": [],
+       "cohort": "retail",
+       "evidence_sha256": "e4c898994d143346171ad55cd7e32dbfeec1953cfd2f76c8f6c9bbf9bfdc7ccf",
+       "nonzero_count": 4,
+       "sample_count": 4,
+       "status": "eligible",
+       "top_features": [
+        {
+         "feature": "amount_z",
+         "magnitude_share": 0.9782235953948233,
+         "signed_share": 0.9782235953948233,
+         "top_k_membership": 1.0
+        },
+        {
+         "feature": "device_risk_z",
+         "magnitude_share": 0.019644342554261715,
+         "signed_share": 0.019644342554261715,
+         "top_k_membership": 1.0
+        }
+       ]
+      },
+      {
+       "attribution_coverage": 1.0,
+       "blockers": [],
+       "cohort": "small-business",
+       "evidence_sha256": "423e68ca5ee2aa8e488d639f8fe8e9616eee722830504164e0454c258bcb5188",
+       "nonzero_count": 4,
+       "sample_count": 4,
+       "status": "eligible",
+       "top_features": [
+        {
+         "feature": "amount_z",
+         "magnitude_share": 0.9782235953948233,
+         "signed_share": 0.9782235953948233,
+         "top_k_membership": 1.0
+        },
+        {
+         "feature": "device_risk_z",
+         "magnitude_share": 0.019644342554261715,
+         "signed_share": 0.019644342554261715,
+         "top_k_membership": 1.0
+        }
+       ]
+      }
+     ],
+     "kind": "subgroup_explanation_assurance",
+     "limitations": [
+      "Descriptive explanation-profile disparity is not demographic, decision, outcome, legal, or causal fairness.",
+      "Cohort labels and observation sampling are caller-defined. Distinct stored observation identities do not establish unique individuals, representative populations, or mutually exclusive people.",
+      "Groups share an exact monitoring contract, model version and half-open UTC window; differences may reflect population composition, model behavior, or explanation behavior.",
+      "Each nonzero attribution observation contributes equally after magnitude normalization; zero-attribution observations count toward coverage but not the distribution.",
+      "Insufficient groups suppress feature profiles and pairwise measurement. Minimum sample and coverage thresholds are application-specific, not tests of statistical power.",
+      "Prediction KS is an empirical score-distribution distance on the selected output scale, not a performance, discrimination, or significance test.",
+      "Counts and aggregate profiles can reveal sensitive subgroup existence or population characteristics; restrict report access and do not treat suppression as formal anonymization.",
+      "Evidence digest commits to aggregate report content and a verified ledger snapshot; authenticity needs a trusted external anchor or signature. Full-chain verification cost grows with ledger history."
+     ],
+     "max_observations": 100,
+     "model_version": "stable",
+     "policy": {
+      "max_jsd": 0.1,
+      "max_prediction_ks": null,
+      "max_signed_shift": null,
+      "min_attribution_coverage": 0.8,
+      "min_samples": 4,
+      "min_top_k_overlap": null,
+      "policy_id": "cohort-explanation-v1"
+     },
+     "report_sha256": "6f9dae3b3afd30a537d6d1b808aaf34622dc6067c25822d57b84a364f27161c7",
+     "schema_version": 1,
+     "start": "2026-12-13T20:13:18.498392+00:00",
+     "status": "pass",
+     "top_k": 2
+    },
+    "submitted_at": "2026-12-27T20:13:23.784019+00:00",
+    "submitted_by": "governor"
+   },
+   "monitoring_reviews": [
+    {
+     "decision": {
+      "evidence_gates": [
+       {
+        "metric": "baseline_count",
+        "minimum": 4,
+        "status": "pass",
+        "value": 4.0
+       },
+       {
+        "metric": "baseline_attribution_coverage",
+        "minimum": 0.8,
+        "status": "pass",
+        "value": 1.0
+       },
+       {
+        "metric": "current_count",
+        "minimum": 4,
+        "status": "pass",
+        "value": 4.0
+       },
+       {
+        "metric": "current_attribution_coverage",
+        "minimum": 0.8,
+        "status": "pass",
+        "value": 1.0
+       }
+      ],
+      "interpretation": "Application-defined monitoring evidence decision; not certification or enforcement.",
+      "policy": {
+       "min_assurance_coverage": 0.8,
+       "min_attribution_coverage": 0.8,
+       "min_samples": 4,
+       "policy_id": "monitoring-release-v1",
+       "rules": [
+        {
+         "metric": "distribution_jsd",
+         "operator": "<=",
+         "threshold": 0.15
+        }
+       ]
+      },
+      "policy_sha256": "1ed5809863ee5c9bf9021a8fa666f1bbdd9799cac87e2358a1f569fbda83c015",
+      "report_sha256": "d7a66216c3408df45cda2d16b14381b887e098471eed724bae2147ea05d94320",
+      "rules": [
+       {
+        "metric": "distribution_jsd",
+        "operator": "<=",
+        "status": "pass",
+        "threshold": 0.15,
+        "value": 0.0
+       }
+      ],
+      "schema_version": "1.0",
+      "status": "pass",
+      "threshold_status": "pass"
+     },
+     "event_head": {
+      "sequence": 31,
+      "sha256": "ee8fedce0228ec6c2c52f614b70f86c66ee84af1481341b302bb61800a8d88cb"
+     },
+     "event_id": "review:stable-retail",
+     "evidence_head": {
+      "sequence": 30,
+      "sha256": "2269f92276524da8bc1ef37aeff2ab2fdaaf9b3f1ecbdb5a34f9c1e9852cc8d5"
+     },
+     "report": {
+      "metadata": {
+       "baseline": {
+        "cohort": "retail",
+        "end": "2026-12-13T20:13:18.498392+00:00",
+        "model_version": "baseline",
+        "start": "2026-12-06T20:13:18.498392+00:00"
+       },
+       "baseline_evidence_sha256": "32ca25481f88fe70f9884880d94e5013a08b10c43f2c2a291a619a9ef170cee8",
+       "contract": {
+        "audit_config_sha256": "7fad6738327c33678797d976bb28422ba52124fe9b16398e3353e678e75762ed",
+        "context_sha256": "bb6c8dbd3a9f9b386d47fa3f2afa8b2fc8c366e75587b4286b89a017dceb758f",
+        "explanation_version": "a7a46bd076826f8603a396709759e3c715f2d9e705183336570a9bcd8729acd2",
+        "keys": [
+         "amount_z",
+         "device_risk_z",
+         "velocity_z"
+        ],
+        "method": "exact_probability_shapley",
+        "modality": "tabular",
+        "model_id": "synthetic-fraud",
+        "output_scale": "probability",
+        "reference_sha256": "bca09410b98c65052ca0c44ab1a26370535b618dc0a1c5de953de33b312df964",
+        "semantics": "signed",
+        "target": 1
+       },
+       "contract_id": "2a4950e19a9abdb43775eae1d673dc9694ab10522dfe71d425c19738bdcc465f",
+       "current": {
+        "cohort": "retail",
+        "end": "2026-12-20T20:13:18.498392+00:00",
+        "model_version": "stable",
+        "start": "2026-12-13T20:13:18.498392+00:00"
+       },
+       "current_evidence_sha256": "e4c898994d143346171ad55cd7e32dbfeec1953cfd2f76c8f6c9bbf9bfdc7ccf",
+       "evidence_head": {
+        "sequence": 30,
+        "sha256": "2269f92276524da8bc1ef37aeff2ab2fdaaf9b3f1ecbdb5a34f9c1e9852cc8d5"
+       },
+       "feature_profiles": [
+        {
+         "baseline_share": 0.9782235953948233,
+         "baseline_signed_share": 0.9782235953948233,
+         "current_share": 0.9782235953948233,
+         "current_signed_share": 0.9782235953948233,
+         "feature": "amount_z",
+         "share_delta": 0.0,
+         "top_k_membership_delta": 0.0
+        },
+        {
+         "baseline_share": 0.019644342554261715,
+         "baseline_signed_share": 0.019644342554261715,
+         "current_share": 0.019644342554261715,
+         "current_signed_share": 0.019644342554261715,
+         "feature": "device_risk_z",
+         "share_delta": 0.0,
+         "top_k_membership_delta": 0.0
+        },
+        {
+         "baseline_share": 0.0021320620509149976,
+         "baseline_signed_share": -0.0021320620509149976,
+         "current_share": 0.0021320620509149976,
+         "current_signed_share": -0.0021320620509149976,
+         "feature": "velocity_z",
+         "share_delta": 0.0,
+         "top_k_membership_delta": 0.0
+        }
+       ],
+       "kind": "monitoring_comparison",
+       "schema_version": "1.0",
+       "top_k": 2
+      },
+      "method": "exact_probability_shapley",
+      "metrics": {
+       "assurance_baseline.coverage.deletion_advantage": {
+        "details": {},
+        "name": "assurance_baseline.coverage.deletion_advantage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_baseline.coverage.distinct_rank_levels": {
+        "details": {},
+        "name": "assurance_baseline.coverage.distinct_rank_levels",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_baseline.coverage.insertion_advantage": {
+        "details": {},
+        "name": "assurance_baseline.coverage.insertion_advantage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_baseline.coverage.prediction_replay_error": {
+        "details": {},
+        "name": "assurance_baseline.coverage.prediction_replay_error",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_baseline.coverage.singleton_replay_error": {
+        "details": {},
+        "name": "assurance_baseline.coverage.singleton_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_baseline.mean.deletion_advantage": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_baseline.mean.deletion_advantage",
+        "status": "measured",
+        "value": 0.21183958354469515
+       },
+       "assurance_baseline.mean.distinct_rank_levels": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_baseline.mean.distinct_rank_levels",
+        "status": "measured",
+        "value": 3.0
+       },
+       "assurance_baseline.mean.insertion_advantage": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_baseline.mean.insertion_advantage",
+        "status": "measured",
+        "value": 0.20842748987442772
+       },
+       "assurance_baseline.mean.prediction_replay_error": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_baseline.mean.prediction_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_baseline.mean.singleton_replay_error": {
+        "details": {
+         "reason": "No measured assurance evidence"
+        },
+        "name": "assurance_baseline.mean.singleton_replay_error",
+        "status": "unavailable",
+        "value": null
+       },
+       "assurance_current.coverage.deletion_advantage": {
+        "details": {},
+        "name": "assurance_current.coverage.deletion_advantage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_current.coverage.distinct_rank_levels": {
+        "details": {},
+        "name": "assurance_current.coverage.distinct_rank_levels",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_current.coverage.insertion_advantage": {
+        "details": {},
+        "name": "assurance_current.coverage.insertion_advantage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_current.coverage.prediction_replay_error": {
+        "details": {},
+        "name": "assurance_current.coverage.prediction_replay_error",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_current.coverage.singleton_replay_error": {
+        "details": {},
+        "name": "assurance_current.coverage.singleton_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_current.mean.deletion_advantage": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_current.mean.deletion_advantage",
+        "status": "measured",
+        "value": 0.21183958354469515
+       },
+       "assurance_current.mean.distinct_rank_levels": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_current.mean.distinct_rank_levels",
+        "status": "measured",
+        "value": 3.0
+       },
+       "assurance_current.mean.insertion_advantage": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_current.mean.insertion_advantage",
+        "status": "measured",
+        "value": 0.20842748987442772
+       },
+       "assurance_current.mean.prediction_replay_error": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_current.mean.prediction_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_current.mean.singleton_replay_error": {
+        "details": {
+         "reason": "No measured assurance evidence"
+        },
+        "name": "assurance_current.mean.singleton_replay_error",
+        "status": "unavailable",
+        "value": null
+       },
+       "assurance_delta.deletion_advantage": {
+        "details": {},
+        "name": "assurance_delta.deletion_advantage",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_delta.distinct_rank_levels": {
+        "details": {},
+        "name": "assurance_delta.distinct_rank_levels",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_delta.insertion_advantage": {
+        "details": {},
+        "name": "assurance_delta.insertion_advantage",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_delta.prediction_replay_error": {
+        "details": {},
+        "name": "assurance_delta.prediction_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_delta.singleton_replay_error": {
+        "details": {
+         "reason": "Both means must be measured with a finite difference"
+        },
+        "name": "assurance_delta.singleton_replay_error",
+        "status": "unavailable",
+        "value": null
+       },
+       "baseline_attribution_coverage": {
+        "details": {},
+        "name": "baseline_attribution_coverage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "baseline_audited_coverage": {
+        "details": {},
+        "name": "baseline_audited_coverage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "baseline_count": {
+        "details": {},
+        "name": "baseline_count",
+        "status": "measured",
+        "value": 4.0
+       },
+       "baseline_zero_rate": {
+        "details": {},
+        "name": "baseline_zero_rate",
+        "status": "measured",
+        "value": 0.0
+       },
+       "current_attribution_coverage": {
+        "details": {},
+        "name": "current_attribution_coverage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "current_audited_coverage": {
+        "details": {},
+        "name": "current_audited_coverage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "current_count": {
+        "details": {},
+        "name": "current_count",
+        "status": "measured",
+        "value": 4.0
+       },
+       "current_zero_rate": {
+        "details": {},
+        "name": "current_zero_rate",
+        "status": "measured",
+        "value": 0.0
+       },
+       "distribution_jsd": {
+        "details": {
+         "range": [
+          0,
+          1
+         ],
+         "units": "bits"
+        },
+        "name": "distribution_jsd",
+        "status": "measured",
+        "value": 0.0
+       },
+       "distribution_tv": {
+        "details": {
+         "range": [
+          0,
+          1
+         ]
+        },
+        "name": "distribution_tv",
+        "status": "measured",
+        "value": 0.0
+       },
+       "prediction_ks": {
+        "details": {
+         "interpretation": "empirical CDF distance; no p-value",
+         "range": [
+          0,
+          1
+         ]
+        },
+        "name": "prediction_ks",
+        "status": "measured",
+        "value": 0.0
+       },
+       "prediction_mean_shift": {
+        "details": {
+         "units": "probability"
+        },
+        "name": "prediction_mean_shift",
+        "status": "measured",
+        "value": 0.0
+       },
+       "signed_profile_shift": {
+        "details": {
+         "range": [
+          0,
+          1
+         ]
+        },
+        "name": "signed_profile_shift",
+        "status": "measured",
+        "value": 0.0
+       },
+       "top_k_profile_overlap": {
+        "details": {
+         "top_k": 2
+        },
+        "name": "top_k_profile_overlap",
+        "status": "measured",
+        "value": 1.0
+       }
+      },
+      "target": 1,
+      "warnings": [
+       "Observational drift is not causality, model performance, fairness or explanation correctness.",
+       "Reference, component keys, explanation version and audit settings must be aligned; cohort labels are caller-defined.",
+       "Zero-attribution records are excluded from profiles; coverage and sample counts must accompany interpretation.",
+       "Jensen-Shannon divergence and empirical KS are descriptive, not statistical significance tests."
+      ]
+     }
+    },
+    {
+     "decision": {
+      "evidence_gates": [
+       {
+        "metric": "baseline_count",
+        "minimum": 4,
+        "status": "pass",
+        "value": 4.0
+       },
+       {
+        "metric": "baseline_attribution_coverage",
+        "minimum": 0.8,
+        "status": "pass",
+        "value": 1.0
+       },
+       {
+        "metric": "current_count",
+        "minimum": 4,
+        "status": "pass",
+        "value": 4.0
+       },
+       {
+        "metric": "current_attribution_coverage",
+        "minimum": 0.8,
+        "status": "pass",
+        "value": 1.0
+       }
+      ],
+      "interpretation": "Application-defined monitoring evidence decision; not certification or enforcement.",
+      "policy": {
+       "min_assurance_coverage": 0.8,
+       "min_attribution_coverage": 0.8,
+       "min_samples": 4,
+       "policy_id": "monitoring-release-v1",
+       "rules": [
+        {
+         "metric": "distribution_jsd",
+         "operator": "<=",
+         "threshold": 0.15
+        }
+       ]
+      },
+      "policy_sha256": "1ed5809863ee5c9bf9021a8fa666f1bbdd9799cac87e2358a1f569fbda83c015",
+      "report_sha256": "785f380b3d4c25773e56569bf4b59ddea46c1e9f4a43fb91d9346ae688ffe910",
+      "rules": [
+       {
+        "metric": "distribution_jsd",
+        "operator": "<=",
+        "status": "pass",
+        "threshold": 0.15,
+        "value": 0.0
+       }
+      ],
+      "schema_version": "1.0",
+      "status": "pass",
+      "threshold_status": "pass"
+     },
+     "event_head": {
+      "sequence": 32,
+      "sha256": "56876d9c0473372149d5c41e22f8c00664bdff814c89eae0a81ad1af5338a898"
+     },
+     "event_id": "review:stable-small-business",
+     "evidence_head": {
+      "sequence": 31,
+      "sha256": "ee8fedce0228ec6c2c52f614b70f86c66ee84af1481341b302bb61800a8d88cb"
+     },
+     "report": {
+      "metadata": {
+       "baseline": {
+        "cohort": "small-business",
+        "end": "2026-12-13T20:13:18.498392+00:00",
+        "model_version": "baseline",
+        "start": "2026-12-06T20:13:18.498392+00:00"
+       },
+       "baseline_evidence_sha256": "8c44b7dae77b9c6ecd4ba3db26138e3b551b5691ae047fcb201e1417ed7e0c6e",
+       "contract": {
+        "audit_config_sha256": "7fad6738327c33678797d976bb28422ba52124fe9b16398e3353e678e75762ed",
+        "context_sha256": "bb6c8dbd3a9f9b386d47fa3f2afa8b2fc8c366e75587b4286b89a017dceb758f",
+        "explanation_version": "a7a46bd076826f8603a396709759e3c715f2d9e705183336570a9bcd8729acd2",
+        "keys": [
+         "amount_z",
+         "device_risk_z",
+         "velocity_z"
+        ],
+        "method": "exact_probability_shapley",
+        "modality": "tabular",
+        "model_id": "synthetic-fraud",
+        "output_scale": "probability",
+        "reference_sha256": "bca09410b98c65052ca0c44ab1a26370535b618dc0a1c5de953de33b312df964",
+        "semantics": "signed",
+        "target": 1
+       },
+       "contract_id": "2a4950e19a9abdb43775eae1d673dc9694ab10522dfe71d425c19738bdcc465f",
+       "current": {
+        "cohort": "small-business",
+        "end": "2026-12-20T20:13:18.498392+00:00",
+        "model_version": "stable",
+        "start": "2026-12-13T20:13:18.498392+00:00"
+       },
+       "current_evidence_sha256": "423e68ca5ee2aa8e488d639f8fe8e9616eee722830504164e0454c258bcb5188",
+       "evidence_head": {
+        "sequence": 31,
+        "sha256": "ee8fedce0228ec6c2c52f614b70f86c66ee84af1481341b302bb61800a8d88cb"
+       },
+       "feature_profiles": [
+        {
+         "baseline_share": 0.9782235953948233,
+         "baseline_signed_share": 0.9782235953948233,
+         "current_share": 0.9782235953948233,
+         "current_signed_share": 0.9782235953948233,
+         "feature": "amount_z",
+         "share_delta": 0.0,
+         "top_k_membership_delta": 0.0
+        },
+        {
+         "baseline_share": 0.019644342554261715,
+         "baseline_signed_share": 0.019644342554261715,
+         "current_share": 0.019644342554261715,
+         "current_signed_share": 0.019644342554261715,
+         "feature": "device_risk_z",
+         "share_delta": 0.0,
+         "top_k_membership_delta": 0.0
+        },
+        {
+         "baseline_share": 0.0021320620509149976,
+         "baseline_signed_share": -0.0021320620509149976,
+         "current_share": 0.0021320620509149976,
+         "current_signed_share": -0.0021320620509149976,
+         "feature": "velocity_z",
+         "share_delta": 0.0,
+         "top_k_membership_delta": 0.0
+        }
+       ],
+       "kind": "monitoring_comparison",
+       "schema_version": "1.0",
+       "top_k": 2
+      },
+      "method": "exact_probability_shapley",
+      "metrics": {
+       "assurance_baseline.coverage.deletion_advantage": {
+        "details": {},
+        "name": "assurance_baseline.coverage.deletion_advantage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_baseline.coverage.distinct_rank_levels": {
+        "details": {},
+        "name": "assurance_baseline.coverage.distinct_rank_levels",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_baseline.coverage.insertion_advantage": {
+        "details": {},
+        "name": "assurance_baseline.coverage.insertion_advantage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_baseline.coverage.prediction_replay_error": {
+        "details": {},
+        "name": "assurance_baseline.coverage.prediction_replay_error",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_baseline.coverage.singleton_replay_error": {
+        "details": {},
+        "name": "assurance_baseline.coverage.singleton_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_baseline.mean.deletion_advantage": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_baseline.mean.deletion_advantage",
+        "status": "measured",
+        "value": 0.21183958354469515
+       },
+       "assurance_baseline.mean.distinct_rank_levels": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_baseline.mean.distinct_rank_levels",
+        "status": "measured",
+        "value": 3.0
+       },
+       "assurance_baseline.mean.insertion_advantage": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_baseline.mean.insertion_advantage",
+        "status": "measured",
+        "value": 0.20842748987442772
+       },
+       "assurance_baseline.mean.prediction_replay_error": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_baseline.mean.prediction_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_baseline.mean.singleton_replay_error": {
+        "details": {
+         "reason": "No measured assurance evidence"
+        },
+        "name": "assurance_baseline.mean.singleton_replay_error",
+        "status": "unavailable",
+        "value": null
+       },
+       "assurance_current.coverage.deletion_advantage": {
+        "details": {},
+        "name": "assurance_current.coverage.deletion_advantage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_current.coverage.distinct_rank_levels": {
+        "details": {},
+        "name": "assurance_current.coverage.distinct_rank_levels",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_current.coverage.insertion_advantage": {
+        "details": {},
+        "name": "assurance_current.coverage.insertion_advantage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_current.coverage.prediction_replay_error": {
+        "details": {},
+        "name": "assurance_current.coverage.prediction_replay_error",
+        "status": "measured",
+        "value": 1.0
+       },
+       "assurance_current.coverage.singleton_replay_error": {
+        "details": {},
+        "name": "assurance_current.coverage.singleton_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_current.mean.deletion_advantage": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_current.mean.deletion_advantage",
+        "status": "measured",
+        "value": 0.21183958354469515
+       },
+       "assurance_current.mean.distinct_rank_levels": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_current.mean.distinct_rank_levels",
+        "status": "measured",
+        "value": 3.0
+       },
+       "assurance_current.mean.insertion_advantage": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_current.mean.insertion_advantage",
+        "status": "measured",
+        "value": 0.20842748987442772
+       },
+       "assurance_current.mean.prediction_replay_error": {
+        "details": {
+         "measured_count": 4
+        },
+        "name": "assurance_current.mean.prediction_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_current.mean.singleton_replay_error": {
+        "details": {
+         "reason": "No measured assurance evidence"
+        },
+        "name": "assurance_current.mean.singleton_replay_error",
+        "status": "unavailable",
+        "value": null
+       },
+       "assurance_delta.deletion_advantage": {
+        "details": {},
+        "name": "assurance_delta.deletion_advantage",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_delta.distinct_rank_levels": {
+        "details": {},
+        "name": "assurance_delta.distinct_rank_levels",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_delta.insertion_advantage": {
+        "details": {},
+        "name": "assurance_delta.insertion_advantage",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_delta.prediction_replay_error": {
+        "details": {},
+        "name": "assurance_delta.prediction_replay_error",
+        "status": "measured",
+        "value": 0.0
+       },
+       "assurance_delta.singleton_replay_error": {
+        "details": {
+         "reason": "Both means must be measured with a finite difference"
+        },
+        "name": "assurance_delta.singleton_replay_error",
+        "status": "unavailable",
+        "value": null
+       },
+       "baseline_attribution_coverage": {
+        "details": {},
+        "name": "baseline_attribution_coverage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "baseline_audited_coverage": {
+        "details": {},
+        "name": "baseline_audited_coverage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "baseline_count": {
+        "details": {},
+        "name": "baseline_count",
+        "status": "measured",
+        "value": 4.0
+       },
+       "baseline_zero_rate": {
+        "details": {},
+        "name": "baseline_zero_rate",
+        "status": "measured",
+        "value": 0.0
+       },
+       "current_attribution_coverage": {
+        "details": {},
+        "name": "current_attribution_coverage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "current_audited_coverage": {
+        "details": {},
+        "name": "current_audited_coverage",
+        "status": "measured",
+        "value": 1.0
+       },
+       "current_count": {
+        "details": {},
+        "name": "current_count",
+        "status": "measured",
+        "value": 4.0
+       },
+       "current_zero_rate": {
+        "details": {},
+        "name": "current_zero_rate",
+        "status": "measured",
+        "value": 0.0
+       },
+       "distribution_jsd": {
+        "details": {
+         "range": [
+          0,
+          1
+         ],
+         "units": "bits"
+        },
+        "name": "distribution_jsd",
+        "status": "measured",
+        "value": 0.0
+       },
+       "distribution_tv": {
+        "details": {
+         "range": [
+          0,
+          1
+         ]
+        },
+        "name": "distribution_tv",
+        "status": "measured",
+        "value": 0.0
+       },
+       "prediction_ks": {
+        "details": {
+         "interpretation": "empirical CDF distance; no p-value",
+         "range": [
+          0,
+          1
+         ]
+        },
+        "name": "prediction_ks",
+        "status": "measured",
+        "value": 0.0
+       },
+       "prediction_mean_shift": {
+        "details": {
+         "units": "probability"
+        },
+        "name": "prediction_mean_shift",
+        "status": "measured",
+        "value": 0.0
+       },
+       "signed_profile_shift": {
+        "details": {
+         "range": [
+          0,
+          1
+         ]
+        },
+        "name": "signed_profile_shift",
+        "status": "measured",
+        "value": 0.0
+       },
+       "top_k_profile_overlap": {
+        "details": {
+         "top_k": 2
+        },
+        "name": "top_k_profile_overlap",
+        "status": "measured",
+        "value": 1.0
+       }
+      },
+      "target": 1,
+      "warnings": [
+       "Observational drift is not causality, model performance, fairness or explanation correctness.",
+       "Reference, component keys, explanation version and audit settings must be aligned; cohort labels are caller-defined.",
+       "Zero-attribution records are excluded from profiles; coverage and sample counts must accompany interpretation.",
+       "Jensen-Shannon divergence and empirical KS are descriptive, not statistical significance tests."
+      ]
+     }
+    }
+   ],
+   "policy": {
+    "approval_quorum": 2,
+    "baseline_version": "baseline",
+    "certificate_validity_seconds": 86400,
+    "contract_id": "2a4950e19a9abdb43775eae1d673dc9694ab10522dfe71d425c19738bdcc465f",
+    "max_evidence_age_seconds": 2592000,
+    "min_assurance_coverage": 0.8,
+    "min_attribution_coverage": 0.8,
+    "min_samples": 4,
+    "model_id": "synthetic-fraud",
+    "policy_id": "fraud-explanation-quality-v1",
+    "required_cohorts": [
+     "retail",
+     "small-business"
+    ],
+    "review_top_k": null,
+    "rules": [
+     {
+      "metric": "distribution_jsd",
+      "operator": "<=",
+      "threshold": 0.15
+     }
+    ],
+    "subgroup": {
+     "max_observations": 100,
+     "policy": {
+      "max_jsd": 0.1,
+      "max_prediction_ks": null,
+      "max_signed_shift": null,
+      "min_attribution_coverage": 0.8,
+      "min_samples": 4,
+      "min_top_k_overlap": null,
+      "policy_id": "cohort-explanation-v1"
+     },
+     "top_k": 2
+    }
+   },
+   "release_gate": {
+    "allowed": true,
+    "artifact_sha256": "b73102350069790b77064945952454a71bd3558421259cbb3211bddc68cfccfb",
+    "case_id": "stable-release",
+    "case_status": "approved",
+    "checked_at": "2026-12-27T20:13:25.118528+00:00",
+    "expires_at": "2026-12-28T20:13:24.677528+00:00",
+    "governance_head": {
+     "sequence": 8,
+     "sha256": "c6a0477a9c3a7ac322aa103180c1fd52a909099d7ada1771a4c781e4ab83b5c1"
+    },
+    "model_id": "synthetic-fraud",
+    "model_version": "stable",
+    "monitoring_head": {
+     "sequence": 32,
+     "sha256": "56876d9c0473372149d5c41e22f8c00664bdff814c89eae0a81ad1af5338a898"
+    },
+    "policy_id": "fraud-explanation-quality-v1",
+    "reason": "approved",
+    "verified_monitoring_head": {
+     "sequence": 36,
+     "sha256": "176b74bf0edf942d2ce5c2b4ac0f073c93fe115987c0ce817f2b76afe2370422"
+    }
+   },
+   "subgroup_assurance": [
+    {
+     "comparisons": [
+      {
+       "checks": [
+        {
+         "metric": "distribution_jsd",
+         "operator": "<=",
+         "status": "pass",
+         "threshold": 0.1,
+         "value": 0.0
+        }
+       ],
+       "left_cohort": "retail",
+       "metrics": {
+        "distribution_jsd": {
+         "status": "measured",
+         "value": 0.0
+        },
+        "distribution_tv": {
+         "status": "measured",
+         "value": 0.0
+        },
+        "prediction_ks": {
+         "status": "measured",
+         "value": 0.0
+        },
+        "signed_profile_shift": {
+         "status": "measured",
+         "value": 0.0
+        },
+        "top_k_profile_overlap": {
+         "status": "measured",
+         "value": 1.0
+        }
+       },
+       "right_cohort": "small-business",
+       "status": "pass",
+       "top_feature_differences": [
+        {
+         "feature": "amount_z",
+         "left_share": 0.9782235953948233,
+         "left_signed_share": 0.9782235953948233,
+         "right_share": 0.9782235953948233,
+         "right_signed_share": 0.9782235953948233,
+         "share_delta": 0.0
+        },
+        {
+         "feature": "device_risk_z",
+         "left_share": 0.019644342554261715,
+         "left_signed_share": 0.019644342554261715,
+         "right_share": 0.019644342554261715,
+         "right_signed_share": 0.019644342554261715,
+         "share_delta": 0.0
+        },
+        {
+         "feature": "velocity_z",
+         "left_share": 0.0021320620509149976,
+         "left_signed_share": -0.0021320620509149976,
+         "right_share": 0.0021320620509149976,
+         "right_signed_share": -0.0021320620509149976,
+         "share_delta": 0.0
+        }
+       ]
+      }
+     ],
+     "contract": {
+      "audit_config_sha256": "7fad6738327c33678797d976bb28422ba52124fe9b16398e3353e678e75762ed",
+      "context_sha256": "bb6c8dbd3a9f9b386d47fa3f2afa8b2fc8c366e75587b4286b89a017dceb758f",
+      "explanation_version": "a7a46bd076826f8603a396709759e3c715f2d9e705183336570a9bcd8729acd2",
+      "keys": [
+       "amount_z",
+       "device_risk_z",
+       "velocity_z"
+      ],
+      "method": "exact_probability_shapley",
+      "modality": "tabular",
+      "model_id": "synthetic-fraud",
+      "output_scale": "probability",
+      "reference_sha256": "bca09410b98c65052ca0c44ab1a26370535b618dc0a1c5de953de33b312df964",
+      "semantics": "signed",
+      "target": 1
+     },
+     "contract_id": "2a4950e19a9abdb43775eae1d673dc9694ab10522dfe71d425c19738bdcc465f",
+     "end": "2026-12-20T20:13:18.498392+00:00",
+     "evidence_head": {
+      "sequence": 32,
+      "sha256": "56876d9c0473372149d5c41e22f8c00664bdff814c89eae0a81ad1af5338a898"
+     },
+     "groups": [
+      {
+       "attribution_coverage": 1.0,
+       "blockers": [],
+       "cohort": "retail",
+       "evidence_sha256": "e4c898994d143346171ad55cd7e32dbfeec1953cfd2f76c8f6c9bbf9bfdc7ccf",
+       "nonzero_count": 4,
+       "sample_count": 4,
+       "status": "eligible",
+       "top_features": [
+        {
+         "feature": "amount_z",
+         "magnitude_share": 0.9782235953948233,
+         "signed_share": 0.9782235953948233,
+         "top_k_membership": 1.0
+        },
+        {
+         "feature": "device_risk_z",
+         "magnitude_share": 0.019644342554261715,
+         "signed_share": 0.019644342554261715,
+         "top_k_membership": 1.0
+        }
+       ]
+      },
+      {
+       "attribution_coverage": 1.0,
+       "blockers": [],
+       "cohort": "small-business",
+       "evidence_sha256": "423e68ca5ee2aa8e488d639f8fe8e9616eee722830504164e0454c258bcb5188",
+       "nonzero_count": 4,
+       "sample_count": 4,
+       "status": "eligible",
+       "top_features": [
+        {
+         "feature": "amount_z",
+         "magnitude_share": 0.9782235953948233,
+         "signed_share": 0.9782235953948233,
+         "top_k_membership": 1.0
+        },
+        {
+         "feature": "device_risk_z",
+         "magnitude_share": 0.019644342554261715,
+         "signed_share": 0.019644342554261715,
+         "top_k_membership": 1.0
+        }
+       ]
+      }
+     ],
+     "kind": "subgroup_explanation_assurance",
+     "limitations": [
+      "Descriptive explanation-profile disparity is not demographic, decision, outcome, legal, or causal fairness.",
+      "Cohort labels and observation sampling are caller-defined. Distinct stored observation identities do not establish unique individuals, representative populations, or mutually exclusive people.",
+      "Groups share an exact monitoring contract, model version and half-open UTC window; differences may reflect population composition, model behavior, or explanation behavior.",
+      "Each nonzero attribution observation contributes equally after magnitude normalization; zero-attribution observations count toward coverage but not the distribution.",
+      "Insufficient groups suppress feature profiles and pairwise measurement. Minimum sample and coverage thresholds are application-specific, not tests of statistical power.",
+      "Prediction KS is an empirical score-distribution distance on the selected output scale, not a performance, discrimination, or significance test.",
+      "Counts and aggregate profiles can reveal sensitive subgroup existence or population characteristics; restrict report access and do not treat suppression as formal anonymization.",
+      "Evidence digest commits to aggregate report content and a verified ledger snapshot; authenticity needs a trusted external anchor or signature. Full-chain verification cost grows with ledger history."
+     ],
+     "max_observations": 100,
+     "model_version": "stable",
+     "policy": {
+      "max_jsd": 0.1,
+      "max_prediction_ks": null,
+      "max_signed_shift": null,
+      "min_attribution_coverage": 0.8,
+      "min_samples": 4,
+      "min_top_k_overlap": null,
+      "policy_id": "cohort-explanation-v1"
+     },
+     "report_sha256": "6f9dae3b3afd30a537d6d1b808aaf34622dc6067c25822d57b84a364f27161c7",
+     "schema_version": 1,
+     "start": "2026-12-13T20:13:18.498392+00:00",
+     "status": "pass",
+     "top_k": 2
+    }
+   ]
+  },
+  "manifest": {
+   "artifact_sha256": "b73102350069790b77064945952454a71bd3558421259cbb3211bddc68cfccfb",
+   "case_id": "stable-release",
+   "case_status": "approved",
+   "expires_at": "2026-12-27T20:18:25.118528+00:00",
+   "gate_allowed": true,
+   "issued_at": "2026-12-27T20:13:25.118528+00:00",
+   "model_id": "synthetic-fraud",
+   "model_version": "stable",
+   "policy_id": "fraud-explanation-quality-v1",
+   "section_sha256": {
+    "case": "1cd4086ed42f9e8960dbde7a6f24bc2b6621c4bca08201bd7b0f1a4005374217",
+    "monitoring_reviews": "d8e842b4c8711f36f252d473622c5c89a734766b2086aeac168e12b23254dadd",
+    "policy": "6090044551cdd302076a4e0460e6d7801c4dfb670de89530562ba184640086be",
+    "release_gate": "4f049c3a4070e24110a8cf190bdf22ca058bdfb1de2fe227f330fbe65fe372f0",
+    "subgroup_assurance": "dd9349caf2ced4fcc3d46436e1ca2fd433c1f97ab22555ac448181c80f5a2767"
+   },
+   "tenant": "demo"
+  },
+  "schema": "openassure.release-evidence",
+  "schema_version": 1,
+  "signature": {
+   "algorithm": "Ed25519",
+   "key_id": "demo-ephemeral-key",
+   "value": "S6bvwnZbzyXpBeHZmIThc_JsY1aSYPwV3Djasqy8kA2CxuAdLw1v4PQP7khGkvEd2oB-Ycalqraui3MWX0JBCg"
+  }
+ }
+}

@@ -1,0 +1,7 @@
+include README.md LICENSE LICENSE-LIME.txt CHANGELOG.md CONTRIBUTING.md SECURITY.md VALIDATION.md
+include .gitignore .gitattributes tests/release_inventory.json
+recursive-include docs *.md *.png
+recursive-include examples *.py
+recursive-include tests *.py *.json *.pem
+recursive-include tools *.py
+global-exclude *.py[cod] __pycache__ .coverage *.sqlite *.sqlite-wal *.sqlite-shm *.key .env .env.*

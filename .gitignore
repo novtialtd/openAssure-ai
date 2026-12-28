@@ -1,0 +1,61 @@
+# Python / environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+.python-version
+# Build and test artefacts
+build/
+dist/
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+# Runtime storage, local config and secrets
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
+enterprise-data/
+config/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.log
+secrets/
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+# Generated demo and test outputs
+demo_reports/
+verification-output/
+torch-install.json
+dependency-audit.json
+
+# Private Studio database files
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-*
+wheels/

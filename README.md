@@ -1,0 +1,80 @@
+# OpenAssure AI
+
+Open-source assurance for AI models. See why a model made a decision, test whether
+the explanation holds up, and watch for changes over time.
+
+This is a release candidate (2.0.0rc15). It gives evidence about model behaviour. It does
+not prove cause and effect, certify fairness or guarantee legal compliance.
+
+![Studio explaining one prediction from a synthetic fraud model](https://raw.githubusercontent.com/novtialtd/openAssure-ai/main/docs/images/studio.png)
+
+## Try Studio
+
+Studio is a browser workspace that runs on your own computer, for one person. You need
+Python 3.11 or later and Git.
+
+```bash
+git clone https://github.com/novtialtd/openAssure-ai.git
+cd openAssure-ai
+python -m venv .venv
+```
+
+Activate the environment with `.venv\Scripts\Activate.ps1` in Windows PowerShell, or
+`source .venv/bin/activate` on Linux and macOS. Then:
+
+```bash
+python -m pip install ".[studio]"
+python examples/studio.py
+```
+
+Open http://127.0.0.1:8000/studio and paste the access token printed in the terminal.
+The models and data are synthetic. See the [Studio guide](docs/studio.md) to use your own models.
+
+## Use the library
+
+It is not on PyPI yet, so install it from GitHub:
+
+```bash
+python -m pip install "openassureai[shap] @ git+https://github.com/novtialtd/openAssure-ai.git"
+```
+
+```python
+from sklearn.datasets import load_breast_cancer
+from sklearn.ensemble import RandomForestClassifier
+from openassureai import SklearnAdapter, narrative, shap_explain
+
+X, y = load_breast_cancer(return_X_y=True, as_frame=True)
+X = X.iloc[:, :6]
+model = RandomForestClassifier(random_state=0).fit(X, y)
+
+explanation = shap_explain(SklearnAdapter(model), X.head(30), X.iloc[[100]], target=1)[0]
+print(narrative(explanation))
+```
+
+Other extras are `torch`, `studio`, `evidence` and `all`.
+
+## What is included
+
+| Area | What it does | Guide |
+|---|---|---|
+| Explain | Shapley, SHAP, LIME, interactions and global sensitivity | [Architecture](docs/architecture.md) |
+| What-if | Alternative inputs that change the result, within limits you set | [Counterfactuals](docs/optimization.md) |
+| More model types | Regression, forecasting, text, images and graphs | [Regression](docs/regression_forecasting.md), [structured data](docs/structured_modalities.md) |
+| Test | Faithfulness, stability, reproducibility and method benchmarks | [Assurance](docs/assurance.md), [benchmarks](docs/assurance_benchmarking.md) |
+| Monitor | Compare explanations across versions and time on one machine | [Monitoring](docs/monitoring.md) |
+| Report | HTML and JSON reports, with fraud and insurance wording | [Reports](docs/reports.md), [domains](docs/domains.md) |
+| Check evidence | Verify release evidence signed by OpenAssure Enterprise | [Evidence](docs/evidence.md) |
+
+## OpenAssure Enterprise
+
+A separate commercial package, not yet released, adds accounts and roles, independent
+approvals, release gates, signed evidence, scheduled reviews, alerts and PostgreSQL.
+This package works on its own and never requires it.
+
+## Origin and licence
+
+The library draws on ideas from FraudSenseXAI and is a separate implementation. It was
+previously developed as OpenXAI Kit and is not related to the OpenXAI research project.
+
+Copyright NOVTIA LTD. [MIT](LICENSE), with a bundled part of LIME under [BSD-2-Clause](LICENSE-LIME.txt).
+See [validation](VALIDATION.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
