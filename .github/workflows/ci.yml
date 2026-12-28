@@ -65,6 +65,18 @@ jobs:
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install '.[torch,integrations]'
       - run: python tools/verify_huggingface.py
+  # Kept apart from the audited jobs: LightGBM has no release without CVE-2026-92786.
+  # These tests only use models they train themselves.
+  lightgbm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install '.[all,dev]' 'lightgbm>=4.6,<5'
+      - run: python -m pytest -q -W error tests/test_lightgbm.py
   studio-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
