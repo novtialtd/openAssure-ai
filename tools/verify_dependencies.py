@@ -136,6 +136,9 @@ def check(report, output):
         encoding="utf8",
     )
     if not passed:
+        for r in rows:
+            if r.get("vulns") != [] or r.get("skip_reason"):
+                print(r["name"], r.get("version"), [v["id"] for v in r.get("vulns", [])] or r.get("skip_reason"))
         raise SystemExit("Failed or incomplete dependency check")
     print(f"PASS {len(checked)} lookups and {count} Torch hashes")
 
