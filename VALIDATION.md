@@ -6,9 +6,9 @@ Results for `openassureai` 2.0.0rc15, measured on 27 and 28 December 2026.
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11 and 3.12, all optional packages | 351 passed on each |
-| Windows, Python 3.12, all optional packages | 351 passed |
-| Ubuntu, Python 3.12, required packages only | 285 passed, 31 skipped |
+| Ubuntu, Python 3.11 and 3.12, all optional packages | 354 passed on each |
+| Windows, Python 3.12, all optional packages | 354 passed |
+| Ubuntu, Python 3.12, required packages only | 285 passed, 32 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
 | Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
 | Studio in Chromium at 1440, 820 and 390 px | Passed |
@@ -17,7 +17,8 @@ Results for `openassureai` 2.0.0rc15, measured on 27 and 28 December 2026.
 
 ## On Windows 11 x64, Python 3.12.10, CPU PyTorch 2.16.0
 
-Run before the LightGBM and Hugging Face tests were added.
+Run before the LightGBM, Hugging Face and lending example tests were added. Eleven examples,
+including the lending one, were run again afterwards without warnings.
 
 | Check | Result |
 | --- | --- |
