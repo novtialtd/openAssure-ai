@@ -288,6 +288,7 @@ function configure() {
     $("file").value = "";
     $("preview").textContent = "";
   }
+  $("sample").textContent=isTable()?"Fill with made-up rows":"Fill with typical values";
   $("findLabel").hidden=isTable() || model.features.length<=LONG;
   options("other", candidates().map(nameOf));
   let reason = "";
@@ -300,7 +301,7 @@ function configure() {
   const guide=panel(reason ? "Analysis unavailable" : "Start with a "+(isTable()?"dataset":"case"));
   guide.classList.add("guide");
   guide.prepend(node("div",null,"art"));
-  guide.append(node("p",reason || (isTable() ? "Enter a CSV with these exact columns. Use a representative sample for meaningful results." : "Enter the features in model units or try synthetic inputs. Values are shared across analyses of this version.")));
+  guide.append(node("p",reason || (isTable() ? "Enter a CSV with these exact columns. Use a representative sample for meaningful results." : "Enter the features in model units or fill in typical values. Values are shared across analyses of this version.")));
   line(guide,"Task",model.task);
   line(guide,"Output",model.task==="classification"?"Target probability":"Native units");
   line(guide,"Features",model.features.join(", "));
@@ -351,15 +352,24 @@ $("file").onchange = async () => {
     }
   } catch { if(stamp===epoch)fail("Could not read this file."); }
 };
+// Repeatable numbers from 0 up to 1, so the same button press gives the same rows.
+const mix = (i,j) => { const n=Math.sin(i*12.9898+j*78.233)*43758.5453; return n-Math.floor(n); };
+function madeUp(column,i,j) {
+  const {low,high,whole,values}=column.example, share=mix(i+1,j+1), list=column.choices || values;
+  if(list)return list[Math.floor(share*list.length)];
+  if(low===undefined)return null;
+  const value=low+share*(high-low);
+  return whole ? Math.round(value) : Number(value.toPrecision(4));
+}
 $("sample").onclick = () => {
   clear();
   if(isTable()){
     $("file").value="";
-    $("csv").value=[headerFor(page),...Array.from({length:page==="cohorts"?80:page==="bench"?6:24},(_,i)=>joinRow(model.features.map((f,j)=>columnOf(f).kind==="category"?columnOf(f).choices[(i+j)%columnOf(f).choices.length]:Math.sin((i+1)*(j+1)).toFixed(4)))+(page==="cohorts"?","+ (i<40?"North":"South")+","+Number(Math.sin(i+1)>(i<40?0.1:0.5)):""))].join("\n");
+    $("csv").value=[headerFor(page),...Array.from({length:page==="cohorts"?80:page==="bench"?6:24},(_,i)=>joinRow(model.features.map((f,j)=>madeUp(columnOf(f),i,j)))+(page==="cohorts"?","+ (i<40?"North":"South")+","+Number(Math.sin(i+1)>(i<40?0.1:0.5)):""))].join("\n");
     $("csv").oninput();
   } else inputs().forEach((el,i)=>{
     const column=columnOf(model.features[i]);
-    writeInput(column,el,column.kind==="category"?column.choices[i%column.choices.length]:(model.task==="classification"?[.4,-.5,.06]:[.6,.3,.2])[i%3]);
+    writeInput(column,el,column.example.typical);
   });
 };
 function chart(parent, entries, unsigned=false, limit=Infinity) {

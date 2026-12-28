@@ -3,7 +3,7 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "openassureai"
-version = "2.0.0rc16"
+version = "2.0.0rc17"
 description = "Open-source assurance for AI models: explain, test and monitor model decisions"
 readme = "README.md"
 authors = [{ name = "NOVTIA LTD" }]

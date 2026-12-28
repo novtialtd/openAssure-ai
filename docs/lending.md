@@ -75,7 +75,7 @@ Choose **Prediction** and enter the applicant from step 2:
 | `savings` | 900 | `purpose` | debt consolidation |
 | `years_in_job` | 8.9 | `home` | own |
 
-**Use synthetic example** fills in small test numbers, which are not realistic for this model.
+**Fill with typical values** enters an ordinary applicant instead: the middle number, or the most common word, for each input.
 For step 4, choose **What-if simulator**, set **Direction** to `decrease` and
 **Probability threshold** to 0.3. The score is the same there. The reasons and the group
 average can differ slightly because Studio compares with 32 past applicants, and it searches

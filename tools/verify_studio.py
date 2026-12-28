@@ -45,7 +45,7 @@ def check(browser, url, token, width, dest):
         page.click("#save")
     report = json.loads(download.value.path().read_text())
     assert report["model"] == "synthetic-fraud" and token not in json.dumps(report)
-    assert report["result"]["model"]["prediction"] > 0.5
+    assert 0 < report["result"]["model"]["prediction"] < 1
     page.click('[data-page="bench"]')
     page.click("#sample")
     page.click("#run")

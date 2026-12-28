@@ -2,7 +2,7 @@ from html import unescape
 import re
 import json
 import pytest
-from openassureai import Attribution, Metric, AssuranceReport, build_report
+from openassureai import Alternative, Attribution, Metric, AssuranceReport, OptimizationResult, build_report
 
 
 def report(**kwargs):
@@ -58,3 +58,26 @@ def test_notebook_display_is_framed_and_escaped():
     assert shown.startswith('<iframe ') and shown.count('<')==2 and '<script' not in shown
     page=unescape(re.search('srcdoc="([^"]*)"',shown)[1])
     assert page==r.to_html()
+
+
+def alternatives(direction='decrease',found=True):
+    before={'loan':27000.,'rate':.1,'job':'<b>nurse</b>','note':None}
+    options=[Alternative({**before,'loan':17700.},.2849,.3,1,.3),
+             Alternative({**before,'rate':.1+1e-9,'job':'driver','note':'x'},.25,.4,3,.4)] if found else []
+    return OptimizationResult('found' if found else 'not_found',before,.62,options,600,517,{},direction,.3,42,'m')
+
+
+def test_report_lists_only_what_changes():
+    r=report(optimization=alternatives())
+    card=r.to_html().split('Counterfactual alternatives</h2>')[1].split('</section>')[0]
+    assert 'Score now: 62.0%. Looking for: below 30%.' in card
+    first,second=card.split('<tbody>')[1].split('</tr>')[:2]
+    assert '28.5%' in first and first.count('<div>')==1 and 'loan: 27,000 → <b>17,700</b>' in first
+    assert second.count('<div>')==3 and 'rate: 0.1 → <b>0.100000001</b>' in second
+    assert 'job: &lt;b&gt;nurse&lt;/b&gt; → <b>driver</b>' in second and 'note: Not known → <b>x</b>' in second
+    assert r.to_dict()['counterfactuals']['alternatives'][0]['edit_cost']==.3
+
+
+def test_report_without_alternatives_says_so():
+    page=report(optimization=alternatives('increase',found=False)).to_html()
+    assert 'at least 30%' in page and 'No verified alternatives found. Options tried: 517.' in page

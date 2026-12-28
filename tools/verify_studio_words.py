@@ -140,12 +140,21 @@ with sync_playwright() as p:
     ], pg.input_value("#csv")
     for page in ("global", "bench", "cohorts"):
         pg.click(f'[data-page="{page}"]')
+        expect(pg.locator("#sample")).to_have_text("Fill with made-up rows")
         pg.click("#sample")
+        made = [line.split(",") for line in pg.input_value("#csv").split("\n")[1:]]
+        assert len({tuple(row) for row in made}) > 3
+        for row in made:
+            assert 1000 < float(row[0]) < 5000 and 20 <= int(row[-1 if page != "cohorts" else -3]) < 65, row
         pg.click("#run")
         expect(pg.locator("#export")).to_be_visible(timeout=30000)
     pg.click('[data-page="case"]')
+    expect(pg.locator("#sample")).to_have_text("Fill with typical values")
     pg.click("#sample")
     assert job.input_value() != ""
+    assert float(pg.locator("#fields input").nth(0).input_value()) == float(f"{x.head(40).income.median():.6g}")
+    pg.click("#run")
+    expect(R).to_contain_text("Prediction breakdown")
     pg.set_viewport_size({"width": 390, "height": 900})
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errs, errs

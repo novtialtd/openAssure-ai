@@ -39,6 +39,14 @@ In the form, a word column is a drop-down and an empty number box means "Not kno
 CSV box, leave a cell empty for a missing value and put quotes around a word that contains
 a comma.
 
+## Example inputs
+
+**Fill with typical values** enters the middle number, or the most common word, from
+`background_rows`. On pages that take a table, **Fill with made-up rows** makes up numbers in
+the usual range of each column. A number column with up to 10 different values uses only those.
+No background row is copied, but anyone who can open Studio can see these summaries, and with
+few background rows one may equal a real person's value.
+
 ## Saved work
 
 Without `studio_path`, the library is switched off. With it, saved cases and datasets go into

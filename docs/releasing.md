@@ -10,13 +10,11 @@ same files that were checked to [PyPI](https://pypi.org/project/openassureai/).
 2. On PyPI, add a trusted publisher for the project `openassureai` with owner `novtialtd`,
    repository `openAssure-ai`, workflow `release.yml` and environment `pypi`.
 
-Until the first release, the publisher is "pending" and the name is not reserved.
-
 ## Each release
 
 1. Update the version in `pyproject.toml`, `README.md`, `VALIDATION.md` and `CHANGELOG.md`.
 2. Merge to `main` and wait for the checks to pass.
-3. Push the tag: `git tag v2.0.0rc16 && git push origin v2.0.0rc16`.
+3. Push the tag: `git tag v2.0.0rc17 && git push origin v2.0.0rc17`.
 4. Approve the `pypi` deployment on the workflow's page on GitHub.
 
 PyPI never accepts the same version twice, even after it is deleted. To withdraw a bad release,

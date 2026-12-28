@@ -220,7 +220,7 @@ def binding(kind="str", **kwargs):
 @pytest.mark.parametrize("kind", ["str", "object", "category"])
 def test_binding_explains_words_and_missing_values(kind):
     model = binding(kind, methods=("exact", "shap"))
-    columns = {c["name"]: c for c in model.describe()["columns"]}
+    columns = {c["name"]: {k: v for k, v in c.items() if k != "example"} for c in model.describe()["columns"]}
     assert columns["job"] == {"name": "job", "kind": "category", "choices": ["driver", "nurse", "teacher"], "missing": True}
     assert columns["age"] == {"name": "age", "kind": "number", "choices": None, "missing": False}
     for method in ("exact", "shap"):
@@ -235,6 +235,24 @@ def test_binding_explains_words_and_missing_values(kind):
     observed = model.observe({"income": None, "job": "nurse", "age": 30}, 1, "exact", observation_id="o1",
                              cohort="all", observed_at="2026-12-28T00:00:00Z")
     assert observed is not None
+
+
+def test_example_inputs_are_realistic_and_accepted():
+    table = pd.DataFrame({"loan": np.arange(1000., 3000, 100), "months": [12., 24., 36., 48.] * 5,
+                          "rate": np.linspace(.01, .2, 20), "job": ["nurse"] * 12 + ["driver"] * 8,
+                          "empty": [np.nan] * 20})
+    outcome = [0, 1] * 10
+    model = make_pipeline(ColumnTransformer([("n", SimpleImputer(keep_empty_features=True), ["loan", "months", "rate", "empty"]),
+                                             ("w", OneHotEncoder(), ["job"])]), LogisticRegression()).fit(table, outcome)
+    bound = TabularBinding("m", "v1", SklearnAdapter(model), table, targets=[1])
+    described = bound.describe()
+    json.dumps(described, allow_nan=False)
+    example = {c["name"]: c["example"] for c in described["columns"]}
+    assert example["loan"] == {"typical": 1950., "low": 1190., "high": 2710., "whole": True}
+    assert example["months"] == {"typical": 24., "values": [12., 24., 36., 48.]}
+    assert example["rate"]["whole"] is False and .01 < example["rate"]["low"] < example["rate"]["high"] < .2
+    assert example["job"] == {"typical": "nurse"} and example["empty"] == {"typical": None}
+    assert np.isfinite(bound.explain({k: v["typical"] for k, v in example.items()}, 1, "exact", report_id="r")["model"]["prediction"])
 
 
 @pytest.mark.parametrize("values", [

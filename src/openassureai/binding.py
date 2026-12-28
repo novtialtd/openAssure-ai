@@ -80,6 +80,7 @@ class TabularBinding:
                 if any(not self._known(name, v) for v in constraints.categorical.get(name, ())):
                     raise ValueError("Constraint uses a category that is not registered")
         self.constraints, self.domain = constraints, domain
+        self._examples = {name: self._example(name) for name in self.features}
         if not isinstance(audit_config, AuditConfig):
             raise TypeError("Expected AuditConfig")
         self.audit_config = audit_config
@@ -122,6 +123,22 @@ class TabularBinding:
                  "choices": list(self.choices[f]) if f in self.choices else None,
                  "missing": f in self.missing} for f in self.features]
 
+    def _example(self, name):
+        """Summaries that let a form suggest realistic inputs. No background row is included."""
+        present = self.background[name].dropna()
+        if present.empty:
+            return {"typical": None}
+        if name in self.choices:
+            return {"typical": plain(present.mode().iloc[0])}
+        values = [float(v) for v in sorted(present.unique())]
+        middle = float(present.median())
+        if len(values) <= 10:
+            return {"typical": min(values, key=lambda v: abs(v - middle)), "values": values}
+        whole = all(v.is_integer() for v in values)
+        low, middle, high = (float(round(v)) if whole else float(f"{v:.6g}")
+                             for v in (present.quantile(.1), middle, present.quantile(.9)))
+        return {"typical": middle, "low": low, "high": high, "whole": whole}
+
     def _frame(self, values):
         if not isinstance(values, dict) or set(values) != set(self.features):
             raise ValueError("Feature schema mismatch")
@@ -152,7 +169,7 @@ class TabularBinding:
                 "features": list(self.features),"targets": list(self.targets),"methods": list(self.methods),
                 "counterfactuals": self.constraints is not None and self.task == "classification",
                 "global_importance": self.task == "classification",
-                "columns": self._columns()}
+                "columns": [{**c, "example": self._examples[c["name"]]} for c in self._columns()]}
 
     def _explain(self, row, target, method):
         self._target(target)
