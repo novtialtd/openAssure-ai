@@ -56,6 +56,7 @@ def main():
             "insurance",
             "unified_report",
             "explanation_monitoring",
+            "lending",
         ):
             run("-W", "error", f"examples/{example}.py")
         run("-m", "build")

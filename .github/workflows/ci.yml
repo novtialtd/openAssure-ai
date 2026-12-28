@@ -42,6 +42,7 @@ jobs:
       - run: python examples/structured_modalities.py --torch
       - run: python -W error examples/assurance_benchmark.py --torch
       - run: python -W error examples/explanation_monitoring.py
+      - run: python -W error examples/lending.py
       - run: python -m build
   security:
     runs-on: ubuntu-latest

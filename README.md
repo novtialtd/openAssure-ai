@@ -51,6 +51,9 @@ explanation = shap_explain(SklearnAdapter(model), X.head(30), X.iloc[[100]], tar
 print(narrative(explanation))
 ```
 
+For a full walk-through, from training a loan model to a finished report, see the
+[lending example](docs/lending.md).
+
 Other extras are `torch`, `studio`, `evidence` and `all`.
 
 ## What is included

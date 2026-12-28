@@ -12,6 +12,7 @@
 - Tested with XGBoost, including word columns, missing values, several classes and regression.
 - Tested with LightGBM, in a separate CI job because its current release has an unfixed vulnerability. See the README's known limits.
 - Tested with Hugging Face text classifiers (BERT, DistilBERT, RoBERTa) and image classifiers (ViT, ResNet), and with a trained sentiment model.
+- Added a lending example that follows one made-up loan decision from model to report. See `docs/lending.md`.
 - Added `shap_regression` for regression models with many columns.
 - SHAP no longer prints a progress bar.
 - Results and identities for tables that hold only numbers are unchanged.
