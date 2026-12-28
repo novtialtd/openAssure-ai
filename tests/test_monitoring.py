@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timezone
 import json
+from contextlib import closing
 import sqlite3
 
 import numpy as np
@@ -229,7 +230,7 @@ def test_tampering_and_append_only_guard(tmp_path):
     path = tmp_path/"ledger.db"
     store = MonitorStore(path)
     store.record(obs(case(), "1"))
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             db.execute("UPDATE events SET payload='{}'")
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
@@ -258,7 +259,7 @@ def test_append_removal_detected_by_external_anchor(tmp_path):
     store = MonitorStore(path)
     store.record(obs(case(), "1"))
     h = store.record(obs(case(),"2"))
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("DROP TRIGGER events_no_delete")
         db.execute("DELETE FROM events WHERE seq=2")
     assert store.verify_integrity().sequence == 1
@@ -268,7 +269,7 @@ def test_append_removal_detected_by_external_anchor(tmp_path):
 
 def test_unknown_db_schema(tmp_path):
     path = tmp_path/"unknown.db"
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("PRAGMA user_version=44")
     with pytest.raises(IntegrityError, match="schema"):
         MonitorStore(path)

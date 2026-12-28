@@ -31,7 +31,7 @@ def test_walk_through_prints_every_step_and_writes_the_report(lending, tmp_path,
     data = json.loads((tmp_path / "lending_report.json").read_text(encoding="utf-8"))
     assert data["model"]["prediction"] >= lending.LIMIT and data["context"]["data"] == "made up"
     page = (tmp_path / "lending_report.html").read_text(encoding="utf-8")
-    assert "Made-up applicants" in page and "Monthly income" in page
+    assert "Made-up applicants" in page and data["domain_interpretation"]["feature_details"][0]["label"] in page
     metrics = data["assurance"]["metrics"]
     assert metrics["completeness"]["value"] < 1e-6 and metrics["reproducibility"]["value"] < 1e-9
     assert metrics["deletion_faithfulness"]["value"] > 0
