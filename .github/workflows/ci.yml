@@ -77,7 +77,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install '.[shap,dev]' ipykernel ipython nbclient nbformat -c tools/colab-versions.txt
+      - run: python -m pip install '.[shap,dev]' ipykernel ipython ipywidgets nbclient nbformat -c tools/colab-versions.txt
       - run: python -m pip check
       - run: python tools/verify_notebooks.py finished
       - run: python -m pytest -q -W error
