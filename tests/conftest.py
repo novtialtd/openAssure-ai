@@ -7,12 +7,12 @@ def pytest_addoption(parser):
     parser.addoption("--verify-inventory",action="store_true",help="Compare selected IDs and database classification to the reviewed inventory")
     parser.addoption("--without-postgres",action="store_true",help="Deselect live PostgreSQL tests")
     parser.addoption("--require-full", action="store_true", default=False,
-                     help="require SHAP, LIME, torch, XGBoost and service dependencies; fail if any test is skipped")
+                     help="require SHAP, LIME, torch, XGBoost, LightGBM, transformers and service dependencies; fail if any test is skipped")
 
 
 def pytest_configure(config):
     if config.getoption("--require-full"):
-        for module in ("shap","openassureai._lime.lime_tabular","torch","fastapi","httpx","uvicorn","cryptography","xgboost"):
+        for module in ("shap","openassureai._lime.lime_tabular","torch","fastapi","httpx","uvicorn","cryptography","xgboost","lightgbm","transformers"):
             try:
                 importlib.import_module(module)
             except Exception as exc:
