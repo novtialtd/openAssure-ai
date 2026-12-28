@@ -1,7 +1,19 @@
 # Validation
 
-Results for `openassureai` 2.0.0rc15, measured on 27 December 2026 on Windows 11
-x64 with Python 3.12.10 and CPU PyTorch 2.16.0. They cover this source tree only.
+Results for `openassureai` 2.0.0rc15, measured on 27 and 28 December 2026.
+
+## On GitHub Actions
+
+| Check | Result |
+| --- | --- |
+| Ubuntu, Python 3.11 and 3.12, all optional packages | 304 passed on each |
+| Windows, Python 3.12, all optional packages | 304 passed |
+| Ubuntu, Python 3.12, required packages only | 268 passed, 9 skipped |
+| Studio in Chromium at 1440, 820 and 390 px | Passed |
+| Known vulnerabilities in installed packages | None found |
+| Lint and security scan on `src` | Clean |
+
+## On Windows 11 x64, Python 3.12.10, CPU PyTorch 2.16.0
 
 | Check | Result |
 | --- | --- |
@@ -30,8 +42,8 @@ On Windows, `py -3.12 tools/verify_windows.py` does this in a fresh environment.
 
 ## Not yet checked
 
-- GitHub Actions, Linux and macOS have not been run for this version.
-- Python versions other than 3.12 have not been run.
-- `tools/verify_windows.py` has not been run since the split. Its steps were run
-  separately in one shared environment.
+- macOS has not been run.
+- Python 3.13 and later have not been run.
+- `tools/verify_windows.py` has not been run for this version. Its steps were
+  run separately.
 - The examples use synthetic data. They do not show accuracy on real cases.
