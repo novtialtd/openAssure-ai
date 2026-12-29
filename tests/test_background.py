@@ -1,4 +1,6 @@
 """Explanations compare a case with a fair sample of the past cases, and say how many were used."""
+from importlib.util import find_spec
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -31,10 +33,12 @@ def past(rows):
 def reasons(x, row, **options):
     adapter, regression = Line(), RegressionAdapter(Line())
     matrix, _ = shap_interactions(adapter, x, row, 1, **options)
-    return {"shap": list(shap_explain(adapter, x, row, 1, **options)[0].values.values()),
-            "exact": matrix.sum(axis=1),
-            "shap regression": list(shap_regression(regression, x, row, **options)[0].values.values()),
-            "exact regression": list(explain_regression(regression, x, row, **options)[0].values.values())}
+    found = {"exact": matrix.sum(axis=1),
+             "exact regression": list(explain_regression(regression, x, row, **options)[0].values.values())}
+    if find_spec("shap"):
+        found["shap"] = list(shap_explain(adapter, x, row, 1, **options)[0].values.values())
+        found["shap regression"] = list(shap_regression(regression, x, row, **options)[0].values.values())
+    return found
 
 
 def test_sorted_past_cases_do_not_skew_the_reasons():
@@ -59,10 +63,12 @@ def test_the_pick_is_repeatable_and_leaves_small_tables_alone():
     pd.testing.assert_frame_equal(picked, pick_background(x, 200))
     assert pick_background(x.head(200), 200).equals(x.head(200))
     row = x.iloc[[3]]
-    assert shap_explain(Line(), x, row, 1)[0].values == shap_explain(Line(), x, row, 1)[0].values
+    first, again = (explain_regression(RegressionAdapter(Line()), x, row)[0] for _ in range(2))
+    assert first.values == again.values
 
 
 def test_results_say_how_many_past_cases_were_used():
+    pytest.importorskip("shap")
     x = past(1000)
     result = shap_explain(Line(), x, x.iloc[[0]], 1)[0]
     assert (result.metadata["background_rows"], result.metadata["background_given"]) == (200, 1000)
@@ -87,6 +93,8 @@ def test_the_limit_is_checked(limit):
 
 @pytest.mark.parametrize("method", ["exact", "shap"])
 def test_a_registered_model_uses_all_its_past_cases(method):
+    if method == "shap":
+        pytest.importorskip("shap")
     x = past(200)
     model = TabularBinding("line", "v1", Line(), x, targets=[1], methods=(method,))
     found = model.explain({"a": 10., "b": 20., "c": 30.}, 1, method, report_id="r")["attribution"]
