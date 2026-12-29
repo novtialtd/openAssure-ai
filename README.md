@@ -56,7 +56,7 @@ X, y = load_breast_cancer(return_X_y=True, as_frame=True)
 X = X.iloc[:, :6]
 model = RandomForestClassifier(random_state=0).fit(X, y)
 
-explanation = shap_explain(SklearnAdapter(model), X.head(30), X.iloc[[100]], target=1)[0]
+explanation = shap_explain(SklearnAdapter(model), X, X.iloc[[100]], target=1)[0]
 print(narrative(explanation))
 ```
 

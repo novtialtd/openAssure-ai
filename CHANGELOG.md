@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Explanations now compare a case with up to 200 past cases, picked at random from all the ones you give. Before, only the first 32 to 40 were used, without saying so. On sorted data that could skew every explanation. **Values will change if you pass more than 32 past cases.** This covers SHAP, the exact method, interactions, regression and `TabularBinding`.
+- Results record how many past cases were used (`background_rows`) and given (`background_given`), and the HTML report says so.
+- `max_background` can be up to 200 everywhere. A lower number is faster but gives less steady reasons.
+- A `TabularBinding` with more than 32 past cases gets a new alignment identity, so its results are not compared with earlier monitoring records.
+
 ## 2.0.0rc17
 
 - Studio's example button now fills in realistic inputs. It is called **Fill with typical values** for one case and **Fill with made-up rows** for a table. `TabularBinding.describe()` gives an `example` summary for each column. It is `None`, and the button is hidden, when a model has fewer than 10 background rows. See the Studio guide for what this shows of the background data.

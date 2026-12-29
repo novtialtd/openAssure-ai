@@ -170,7 +170,7 @@ class ExplanationReport:
                 pct = min(100, max(0, item["magnitude_share_pct"]))
                 color = "positive" if item["contribution"] >= 0 else "negative"
                 bars.append(f"<div class='bar-row'><span>{escape(item['feature'])}</span><div class='track'><div class='{color}' style='width:{pct:.3f}%'></div></div><span>{item['contribution']:+.4g}</span></div>")
-            cards.append(f"<section class='card'><h2>Local attribution · {escape(att['method'])}</h2><p>Signed contributions to target output; bar length shows share of total absolute contribution.</p>{''.join(bars)}<p>Baseline: {escape(_number(att['baseline']))}</p></section>")
+            cards.append(f"<section class='card'><h2>Local attribution · {escape(att['method'])}</h2><p>Signed contributions to target output; bar length shows share of total absolute contribution.</p>{''.join(bars)}<p>Baseline: {escape(_number(att['baseline']))}</p>{_compared_with(att['metadata'])}</section>")
         else:
             cards.append("<section class='card'><h2>Local attribution</h2><p>Not supplied.</p></section>")
         assurance = data["assurance"]
@@ -207,6 +207,17 @@ class ExplanationReport:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(self.to_html(), encoding="utf-8")
         return dest
+
+
+def _compared_with(metadata) -> str:
+    """Say how many past cases the explanation used, when the method recorded it."""
+    used, given = metadata.get("background_rows"), metadata.get("background_given")
+    if type(used) is not int:
+        return ""
+    text = f"Compared with {used:,} past case{'' if used == 1 else 's'}"
+    if type(given) is int and given > used:
+        text += f", picked at random from the {given:,} provided"
+    return f"<p>{text}.</p>"
 
 
 def build_report(*, report_id: str, model_name: str, target: Any, prediction: float,

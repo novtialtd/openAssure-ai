@@ -5,7 +5,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from .tables import Codes, align, category_columns, check_numbers
+from .tables import MAX_BACKGROUND, Codes, align, category_columns, check_numbers, pick_background
 
 
 def frame(data, names=None):
@@ -172,11 +172,13 @@ def _shap_rows(predict, bg, obs, max_evals):
     def call(x):
         return predict(frame(x, bg.columns) if codes is None else codes.decode(x))
     out = []
+    # Given a plain table, SHAP would silently drop rows beyond 100.
+    masker = shap.maskers.Independent(bg, max_samples=len(bg))
     with _SHAP_LOCK:
         state = np.random.get_state()
         try:
             for i in range(len(obs)):
-                explainer = shap.Explainer(call, bg, algorithm="permutation", seed=SHAP_SEED)
+                explainer = shap.Explainer(call, masker, algorithm="permutation", seed=SHAP_SEED)
                 result = explainer(obs.iloc[[i]], max_evals=max_evals, silent=True)
                 out.append((np.asarray(result.values[0], dtype=float), float(np.asarray(result.base_values)[0])))
         finally:
@@ -184,27 +186,33 @@ def _shap_rows(predict, bg, obs, max_evals):
     return out, max_evals
 
 
-def shap_explain(adapter, background, observations, target, max_background=40, max_evals=None):
+def shap_explain(adapter, background, observations, target, max_background=MAX_BACKGROUND, max_evals=None):
     """Sampled Shapley values on the probability scale, repeatable for the same inputs.
 
     ``max_evals`` sets the sampling effort. Raise it for steadier values; the
     default grows with the number of columns (see ``shap_evaluations``).
+
+    A background with more than ``max_background`` rows (at most 200) is reduced to a
+    random sample of it, the same one each time. The metadata records ``background_rows``
+    used and ``background_given``. Fewer rows are faster but give less steady reasons.
     """
     bg, obs = frame(background), frame(observations)
     if list(bg.columns) != list(obs.columns):
         raise ValueError("Feature schema mismatch")
     if len(obs) > 100 or bg.shape[1] > 100:
         raise ValueError("SHAP input exceeds safe default budget (100 rows, 100 features)")
-    if max_background < 1 or max_background > 100:
-        raise ValueError("max_background must be positive")
-    bg = bg.iloc[:max_background]
+    if not 1 <= max_background <= MAX_BACKGROUND:
+        raise ValueError(f"max_background must be between 1 and {MAX_BACKGROUND}")
+    given = len(bg)
+    bg = pick_background(bg, max_background)
     if bg.empty:
         raise ValueError("Background cannot be empty")
     rows, evaluations = _shap_rows(lambda x: score(adapter, x, target), bg, obs, max_evals)
     predictions = score(adapter, *align(bg, obs), target)
     return [Attribution("shap", target, dict(zip(obs.columns, map(float, values))), float(p), baseline,
                         metadata={"scale": "probability", "additivity_residual": float(p - baseline - values.sum()),
-                                  "evaluations": evaluations, "seed": SHAP_SEED})
+                                  "evaluations": evaluations, "seed": SHAP_SEED,
+                                  "background_rows": len(bg), "background_given": given})
             for (values, baseline), p in zip(rows, predictions)]
 
 

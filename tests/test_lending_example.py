@@ -56,7 +56,7 @@ def test_model_learned_the_rule_behind_the_data(lending, trained):
 
 def test_studio_model_accepts_words_and_gaps(lending, trained):
     adapter, history = trained
-    model = lending.studio_model(adapter, history.head(40))
+    model = lending.studio_model(adapter, history.sample(200, random_state=0))
     x, _ = lending.applicants(200, seed=9)
     row = x[x.savings.isna()].iloc[0]
     values = {k: None if pd.isna(v) else v if isinstance(v, str) else float(v) for k, v in row.items()}

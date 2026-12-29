@@ -121,7 +121,7 @@ def studio_model(adapter, background):
 
 def main(out):
     adapter, history = train()
-    background = history.head(40)
+    background = history.sample(200, random_state=0)
     new, outcome = applicants(1000, seed=8)
     chance = adapter.predict_proba(new)[:, adapter.classes.index(TARGET)]
     print(f"1. Trained on {len(history)} made-up applicants, then tried on {len(new)} new ones.")
@@ -166,6 +166,6 @@ if __name__ == "__main__":
     if args.studio:
         from openassureai.studio import serve_studio
         adapter, history = train()
-        serve_studio([studio_model(adapter, history.head(40))], port=args.port)
+        serve_studio([studio_model(adapter, history.sample(200, random_state=0))], port=args.port)
     else:
         main(Path(__file__).resolve().parents[1] / "demo_reports")

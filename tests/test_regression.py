@@ -46,7 +46,7 @@ def test_validation_and_budget():
     with pytest.raises(ValueError):
         explain_regression(adapter, x, pd.DataFrame({'other': [2.]}))
     with pytest.raises(ValueError):
-        explain_regression(adapter, x, x.iloc[[0]], max_background=129)
+        explain_regression(adapter, x, x.iloc[[0]], max_background=201)
     with pytest.raises(ValueError):
         ForecastAdapter(adapter.model, (0, 1))
     with pytest.raises(ValueError):

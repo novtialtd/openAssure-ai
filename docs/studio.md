@@ -19,7 +19,9 @@ model = TabularBinding(
 serve_studio([model], studio_path="studio.sqlite")
 ```
 
-`background_rows` is a DataFrame of 1 to 200 rows. Models with up to 8
+`background_rows` is a DataFrame of 1 to 200 past cases, and all of them are used. From a larger
+table, pick them at random with `table.sample(200, random_state=0)`, because the first rows of a
+sorted table would skew every explanation. Models with up to 8
 columns use the exact method. Larger ones, up to 100 columns, use SHAP, which needs
 `python -m pip install ".[studio,shap]"`. To choose yourself, pass `methods`, for example
 `methods=("shap", "lime")`. LIME is for classifiers only. Pass `constraints` to enable the

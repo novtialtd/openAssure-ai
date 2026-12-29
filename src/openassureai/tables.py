@@ -10,6 +10,20 @@ import numpy as np
 import pandas as pd
 
 _SCALARS = (str, int, float, bool)
+MAX_BACKGROUND = 200
+_PICK_SEED = 0
+
+
+def pick_background(table, limit):
+    """At most ``limit`` rows, chosen at random from the whole table, in their original order.
+
+    The same table always gives the same rows. Taking the first rows instead would
+    skew every explanation when the table is sorted.
+    """
+    if len(table) <= limit:
+        return table
+    chosen = np.random.default_rng(_PICK_SEED).choice(len(table), limit, replace=False)
+    return table.iloc[np.sort(chosen)]
 
 
 def is_missing(value) -> bool:

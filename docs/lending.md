@@ -26,18 +26,18 @@ To follow it cell by cell, open the [notebook](../notebooks/lending.ipynb) or [r
    Ranking accuracy (AUC): 0.79. Declined: 29%.
 
 2. Applicant 28 is declined: 48.4% chance of missed payments, limit 30%.
-   Average for the comparison group: 28.4%. Main reasons, in percentage points:
-    +18.0  Monthly income: 1,780
-    +12.1  Monthly payments on other debts: 700
+   Average for the comparison group: 26.1%. Main reasons, in percentage points:
+    +18.3  Monthly income: 1,780
+    +13.3  Loan amount: 27,000
+    +12.7  Monthly payments on other debts: 700
     -12.0  Months to repay: 48
-    +11.5  Loan amount: 27,000
-     -6.0  Years in current job: 8.9
+     -5.4  Years in current job: 8.9
 
 3. Does the explanation hold up?
    Reasons add up to the score, within: 0.000000
    Largest difference when repeated: 0.000000
    Similarity after tiny changes to the inputs (1 is identical): 1.00
-   Average drop in risk as the main reasons are made typical: 34.7 percentage points
+   Average drop in risk as the main reasons are made typical: 36.8 percentage points
 
 4. Changes that would bring this applicant under the limit:
    28.5% chance: Loan amount 27,000 to 17,700
@@ -52,7 +52,7 @@ Exact numbers can differ slightly between versions of scikit-learn and SHAP.
 
 ## How to read it
 
-- **Reasons** compare the applicant with 40 past applicants. A plus sign means the detail raised the chance of missed payments. The reasons add up to the gap between the group average and this applicant's score.
+- **Reasons** compare the applicant with 200 past applicants. A plus sign means the detail raised the chance of missed payments. The reasons add up to the gap between the group average and this applicant's score.
 - **Average drop** replaces the main reasons, one after another, with typical values. If the risk falls, those details really do drive the model.
 - **Changes** covers only the loan amount, months to repay and other debts. Details such as income or past late payments stay fixed. These are results from the model, not advice or a promise of approval.
 
@@ -77,9 +77,9 @@ Choose **Prediction** and enter the applicant from step 2:
 
 **Fill with typical values** enters an ordinary applicant instead: the middle number, or the most common word, for each input.
 For step 4, choose **What-if simulator**, set **Direction** to `decrease` and
-**Probability threshold** to 0.3. The score is the same there. The reasons and the group
-average can differ slightly because Studio compares with 32 past applicants, and it searches
-separately, so it can suggest different changes.
+**Probability threshold** to 0.3. The score and the reasons are the
+same there, because Studio compares with the same 200 past applicants. It searches separately,
+so it can suggest different changes.
 
 ## Use your own model
 

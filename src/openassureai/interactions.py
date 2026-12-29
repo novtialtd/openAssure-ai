@@ -3,6 +3,8 @@ from itertools import combinations
 import numpy as np
 import networkx as nx
 
+from .tables import MAX_BACKGROUND, pick_background
+
 
 def unique_pairs(matrix, features, symmetric=True, threshold=0.0):
     if len(set(features))!=len(features):
@@ -60,13 +62,16 @@ def pairwise_permutation_interactions(adapter, background, observation, target, 
     return m
 
 
-def shap_interactions(adapter, background, observation, target, max_features=10, max_background=40):
+def shap_interactions(adapter, background, observation, target, max_features=10, max_background=MAX_BACKGROUND):
     """Exact probability-scale Shapley interaction matrix for a single row.
 
     Uses SHAP's exact permutation game and pairwise interaction index.
     The matrix is symmetric: each off-diagonal stores half the pair effect.
     Diagonal stores the remaining main effect, and its sum plus the baseline
     reconstructs the target probability. Exponential complexity: bounded.
+
+    A background with more than ``max_background`` rows is reduced to a random
+    sample of it, the same one each time.
     """
     from itertools import combinations
     from math import factorial
@@ -78,7 +83,7 @@ def shap_interactions(adapter, background, observation, target, max_features=10,
     n = len(x.columns)
     if n > max_features or n > 12 or max_background < 1:
         raise ValueError("Exact interactions exceed configured feature/background budget")
-    bg = bg.iloc[:max_background]
+    bg = pick_background(bg, max_background)
     bg, x = align(bg, bg, x)
     # Coalition worth: expectation of model output after replacing columns.
     values = {}

@@ -14,7 +14,7 @@ from openassureai.studio import serve_studio
 def models():
     rng = np.random.default_rng(42)
     train = pd.DataFrame(rng.normal(size=(240, 3)), columns=["amount_z", "velocity_z", "device_risk_z"])
-    background = train.head(32)
+    background = train.head(200)
     weights = {"v1": (3, .15, .1), "v2": (.1, .15, 3)}
     for version, w in weights.items():
         labels = (train.to_numpy() @ np.array(w) > 0).astype(int)
@@ -25,7 +25,7 @@ def models():
     x = pd.DataFrame(rng.uniform(0, 1, size=(220, 3)), columns=["mileage", "vehicle_age", "claim_history"])
     price = 200 + 440 * x.mileage + 100 * x.vehicle_age + 300 * x.claim_history
     yield TabularBinding("synthetic-insurance", "v1", RegressionAdapter(LinearRegression().fit(x, price)),
-                         x.head(32), targets=[0], task="regression")
+                         x.head(200), targets=[0], task="regression")
 
 
 if __name__ == "__main__":

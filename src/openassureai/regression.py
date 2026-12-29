@@ -10,7 +10,7 @@ import math
 import numpy as np
 import pandas as pd
 from .core import frame
-from .tables import align, category_columns, check_numbers, set_column
+from .tables import MAX_BACKGROUND, align, category_columns, check_numbers, pick_background, set_column
 
 
 def _numeric(data: Any, names=None) -> pd.DataFrame:
@@ -136,41 +136,45 @@ class RegressionAttribution:
                 'output_scale': 'native', 'metadata': self.metadata, 'summary': self.summary()}
 
 
-def shap_regression(adapter, background, observations, output=0, *, max_background=32, max_evals=None):
+def shap_regression(adapter, background, observations, output=0, *, max_background=MAX_BACKGROUND, max_evals=None):
     """Sampled Shapley contributions in native units, for up to 100 columns and 100 rows.
 
     Use this when a model has too many columns for ``explain_regression``. The same
     inputs always give the same result. Raise ``max_evals`` for steadier values.
+    A larger background is reduced to a random sample of ``max_background`` rows.
     """
     from .core import SHAP_SEED, _shap_rows
     bg, obs = _table(background), _table(observations)
     if list(bg.columns) != list(obs.columns):
         raise ValueError('Background and observation schema mismatch')
-    if bg.shape[1] > 100 or len(obs) > 100 or not 1 <= max_background <= 100:
+    if bg.shape[1] > 100 or len(obs) > 100 or not 1 <= max_background <= MAX_BACKGROUND:
         raise ValueError('SHAP input exceeds the budget (100 rows, 100 features)')
-    bg = bg.iloc[:max_background]
+    given = len(bg)
+    bg = pick_background(bg, max_background)
     rows, evaluations = _shap_rows(lambda x: predict_value(adapter, x, output), bg, obs, max_evals)
     predictions = predict_value(adapter, align(bg, obs)[0], output)
     return [RegressionAttribution('shap', output, dict(zip(bg.columns, map(float, values))), float(p), baseline,
-                                  {'background_rows': len(bg), 'feature_count': bg.shape[1],
+                                  {'background_rows': len(bg), 'background_given': given, 'feature_count': bg.shape[1],
                                    'evaluations': evaluations, 'seed': SHAP_SEED})
             for (values, baseline), p in zip(rows, predictions)]
 
 
-def explain_regression(adapter, background, observations, output=0, *, max_features=10, max_background=32):
+def explain_regression(adapter, background, observations, output=0, *, max_features=10, max_background=MAX_BACKGROUND):
     """Exact interventional Shapley contributions using empirical background rows.
 
     Cost: O(background_rows * observations * 2**features * features).
-    Uses every provided background row up to max_background, never random sampling.
+    Uses every background row up to max_background (at most 200). A larger background
+    is reduced to a random sample of it, the same one each time.
     """
     bg, obs = _table(background), _table(observations)
     if list(bg.columns) != list(obs.columns):
         raise ValueError('Background and observation schema mismatch')
     obs, = align(bg, obs)
     n = bg.shape[1]
-    if not 1 <= n <= min(max_features, 12) or max_background < 1 or max_background > 128 or len(obs) > 32:
+    if not 1 <= n <= min(max_features, 12) or max_background < 1 or max_background > MAX_BACKGROUND or len(obs) > 32:
         raise ValueError('Exact Shapley budget exceeded')
-    bg = bg.iloc[:max_background]
+    given = len(bg)
+    bg = pick_background(bg, max_background)
     baseline = float(np.mean(predict_value(adapter, bg, output)))
     features = list(bg.columns)
     factorial = [math.factorial(i) for i in range(n + 1)]
@@ -196,7 +200,7 @@ def explain_regression(adapter, background, observations, output=0, *, max_featu
             contrib[name] = math.fsum(terms)
         prediction = float(predict_value(adapter, row, output)[0])
         explanation = RegressionAttribution('exact_interventional_shapley', output, contrib, prediction,
-                                             coalitions[0], {'background_rows': len(bg), 'feature_count': n})
+                                             coalitions[0], {'background_rows': len(bg), 'background_given': given, 'feature_count': n})
         if not math.isclose(explanation.residual, 0.0, abs_tol=1e-7, rel_tol=1e-8):
             raise ValueError('Shapley additivity validation failed')
         results.append(explanation)

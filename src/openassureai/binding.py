@@ -12,7 +12,7 @@ from . import (Attribution, score, shap_interactions, shap_explain, lime_explain
                 MonitoringContract, capture_observation, audit_ranking,
                 optimize_counterfactuals, DomainConstraints, build_report)
 from .monitoring import digest, _label, _integer
-from .tables import category_columns, check_numbers, is_missing, plain
+from .tables import MAX_BACKGROUND, category_columns, check_numbers, is_missing, plain
 from .reports import _plain
 
 class TabularBinding:
@@ -23,7 +23,7 @@ class TabularBinding:
     missing values when the background has one, or when named in ``allow_missing``.
 
     Without ``methods``, models with up to 8 columns use the exact method and larger
-    ones, up to 100 columns, use SHAP.
+    ones, up to 100 columns, use SHAP. Every background row is used, up to the limit of 200.
 
     Models, background, reference, targets, constraints and method choices are
     trusted server configuration. A version must identify an immutable deployed model.
@@ -40,8 +40,9 @@ class TabularBinding:
         if task not in ("classification", "regression"):
             raise ValueError("Unsupported task")
         self.task, self.adapter = task, adapter
-        if not isinstance(background, pd.DataFrame) or not 1 <= len(background) <= 200:
-            raise ValueError("Background must contain 1–200 trusted rows")
+        if not isinstance(background, pd.DataFrame) or not 1 <= len(background) <= MAX_BACKGROUND:
+            raise ValueError("Background must contain 1–200 trusted rows. "
+                             "From a larger table, pick them at random: table.sample(200, random_state=0)")
         self.features = tuple(background.columns)
         if not 1 <= len(self.features) <= 100 or len(set(self.features)) != len(self.features):
             raise ValueError("Expected 1–100 unique feature names")
@@ -90,6 +91,9 @@ class TabularBinding:
             "background": [[plain(v) for v in row] for row in self.background.to_numpy().tolist()]}
         if self.choices or self.missing:
             identity["columns"] = self._columns()
+        if len(self.background) > 32:
+            # Versions up to 2.0.0rc17 used only the first 32 rows, so results are not comparable.
+            identity["background_rows"] = len(self.background)
         self.alignment_version = digest(identity)
 
     def _read_columns(self, background, categories, allow_missing):
@@ -179,18 +183,20 @@ class TabularBinding:
             raise ValueError("Method not registered")
         matrix = None
         if self.task == "regression" and method == "shap":
-            a = shap_regression(self.adapter,self.background,row,output=target,max_background=32)[0]
+            a = shap_regression(self.adapter,self.background,row,output=target,max_background=MAX_BACKGROUND)[0]
         elif self.task == "regression":
             a = explain_regression(self.adapter,self.background,row,output=target,
-                                   max_features=8,max_background=32)[0]
+                                   max_features=8,max_background=MAX_BACKGROUND)[0]
         elif method == "exact":
             matrix, baseline = shap_interactions(self.adapter,self.background,row,target,
-                                                  max_features=8,max_background=32)
+                                                  max_features=8,max_background=MAX_BACKGROUND)
             a = Attribution("exact_probability_shapley",target,
                             dict(zip(self.features,map(float,matrix.sum(axis=1)))),
-                            float(score(self.adapter,row,target)[0]),float(baseline))
+                            float(score(self.adapter,row,target)[0]),float(baseline),
+                            metadata={"background_rows":len(self.background),
+                                      "background_given":len(self.background)})
         elif method == "shap":
-            a = shap_explain(self.adapter,self.background,row,target,max_background=32)[0]
+            a = shap_explain(self.adapter,self.background,row,target,max_background=MAX_BACKGROUND)[0]
         else:
             a = lime_explain(self.adapter,self.background,row,target,num_samples=500)
         case = tabular_ranking_case(a,self.adapter,row,self.reference)
