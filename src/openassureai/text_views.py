@@ -5,7 +5,7 @@ from html import escape
 
 import pandas as pd
 
-from .views import CSS, NAMES, View, _bar, _choose, _label, _moved, _order, _page, _plots, _table
+from .views import CSS, NAMES, View, _bar, _choose, _dots, _label, _moved, _order, _page, _plots, _ranges, _table
 
 SHOWN = 6
 
@@ -89,6 +89,50 @@ def why(case, methods, plot, skipped):
     data = pd.DataFrame([{"method": m, "position": i, "word": case.words[i], "contribution": case.explanation(m).values[i]}
                          for m in methods for i in _order(case.explanation(m).values)])
     return View("why", "Why", f"{_q(case.words[_order(values)[0]])} moved the answer most.", body, data)
+
+
+def _name(case, i):
+    """The word, with its place in the text when it appears more than once."""
+    same = [w.lower() for w in case.words].count(case.words[i].lower())
+    return _q(case.words[i]) + (f" (word {i + 1})" if same > 1 else "")
+
+
+def shaky(case, results, mains, clear, side, plot):
+    if plot not in (None, "dots", "ranges"):
+        raise ValueError("plot must be one of dots, ranges")
+    first, tries, ways = mains[0], len(mains), case._other_ways
+    counts = pd.Series(mains).value_counts()
+    ranked = sorted(results[0], key=lambda i: -side * results[0][i])
+    same = len(counts) == 1
+    steady = same and clear
+    name = _name(case, first)
+    if steady:
+        rest, advice = f"{name} was the main reason all {tries} times, with a clear lead over the next word.", ""
+    elif same:
+        rest = f"{name} was the main reason all {tries} times, but {_name(case, ranked[1])} pushed almost as hard."
+        advice = "Do not rely on one word here. Name them together."
+    else:
+        others = ", ".join(f"{_name(case, i)} {counts[i]}" for i in counts.index if i != first)
+        rest, advice = f"{name} was the main reason {counts[first]} of {tries} times. {others}.", "Do not rely on one word here. Name them together."
+    head = "Steady." if steady else "Shaky."
+    rivals = list(dict.fromkeys([first, *counts.index, *ranked]))[:max(3, len(counts))]
+    ranges = _ranges([(_name(case, i).replace("“", "").replace("”", ""),
+                       [100 * side * r[i] for r in results if i in r]) for i in rivals])
+    towards = f"towards {_q(case.target)}" if side > 0 else f"away from {_q(case.target)}"
+    how = (f"We asked {tries} times: once as it is, {f'{ways} times with other ways of hiding words, and ' if ways else 'and '}"
+           f"{tries - 1 - ways} times with one other word taken out. Steady means the same word came first "
+           "every time, and the next word pushed at least 15% less. It does not mean the answer is right.")
+
+    def body(code):
+        plots = [("Dots", "dots", f"Each dot is one try. A filled dot means {name} was the main reason.", _dots(mains)),
+                 ("Ranges", "ranges", f"Each dot is one try. It shows how hard that word pushed {towards}.", ranges)]
+        return (f"<p><b>{head}</b> {escape(rest)}</p>{f'<p>{advice}</p>' if advice else ''}{_plots('shaky_reasons', plots, plot, code)}"
+                f"<p class='note'>{how}</p>")
+
+    data = pd.DataFrame([{"try": k, "main_reason": case.words[m], "position": m} for k, m in enumerate(mains, 1)])
+    view = View("shaky_reasons", "Shaky Reasons", f"{head} {rest}", body, data)
+    view.steady = steady
+    return view
 
 
 def second(case, first, a, other, b, plot):
@@ -184,6 +228,8 @@ def _facts(case):
 
 def card(case):
     rows = [["Which words moved the answer", "<code>case.why()</code>"]]
+    if case._why_not_shaky() is None:
+        rows.append(["Whether the main word holds up", "<code>case.shaky_reasons()</code>"])
     if case._reader.network:
         rows.append(["Whether another method agrees", "<code>case.second_opinion()</code>"])
     rows += [["What would flip the answer", "<code>case.tipping_points()</code>"], ["A page to share", "<code>case.report(\"report.html\")</code>"]]
@@ -193,7 +239,7 @@ def card(case):
 
 def write_report(case, path, made, title):
     title = title or f"Why the model says {_q(case.answer)}"
-    heads = {"why": "Which words did it?", "second_opinion": "Does a second method agree?", "tipping_points": "What would flip the answer?"}
+    heads = {"why": "Which words did it?", "shaky_reasons": "Can you rely on the main word?", "second_opinion": "Does a second method agree?", "tipping_points": "What would flip the answer?"}
     parts = "".join(f"<section><h2>{heads[name]}</h2>{view._body(False)}</section>" for name, view in made.items())
     details = _table(["Detail", "Value"], [["Method", NAMES[case.method]], ["Words", str(len(case.words))],
                                            ["Chance with every word hidden", f"{100 * case.blank_chance:.1f}%"], ["Exact score", f"{100 * case.chance:.1f}%"]])

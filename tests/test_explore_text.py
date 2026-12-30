@@ -95,6 +95,39 @@ def test_pages_have_no_code_and_keep_text_as_text(tmp_path):
     assert len(ids) == len(set(ids))
 
 
+def test_a_word_with_a_clear_lead_is_steady(tmp_path):
+    case = explore_text(Adds(), "The room was awful and quite dirty.", target="bad")
+    view = case.shaky_reasons()
+    assert view.steady and view.summary.startswith("Steady. “awful” was the main reason all 7 times")
+    assert len(view.data) == 7 and set(view.data.position) == {3}
+    assert "Can you rely on the main word?" in case.report(tmp_path / "r.html").read_text(encoding="utf-8")
+    for plot in ("dots", "ranges"):
+        assert "<script" not in case.shaky_reasons(plot=plot)._repr_html_()
+
+
+def test_a_near_tie_is_shaky_even_when_the_same_word_wins_every_time():
+    view = explore_text(Adds(), "An awful room and awful staff too.", target="bad").shaky_reasons()
+    assert not view.steady and "Name them together" in view._repr_html_()
+    assert "“awful” (word 2)" in view.summary and "“awful” (word 5)" in view.summary
+
+
+def test_a_main_word_that_changes_is_shaky():
+    class Pair:
+        """“not” and “kind” matter only together."""
+        classes_ = np.array(["good", "bad"])
+
+        def predict_proba(self, texts):
+            p = np.array([.3 + .15 * ("grim" in t) + .4 * ("not" in t and "kind" in t) for t in texts])
+            return np.column_stack((1 - p, p))
+    view = explore_text(Pair(), "they were not kind and grim", target="bad").shaky_reasons()
+    assert not view.steady and view.data.position.nunique() > 1 and " of 6 times" in view.summary
+
+
+def test_the_main_word_is_the_one_behind_the_answer_given():
+    view = explore_text(Adds(), "dirty room but lovely staff here", target="bad").shaky_reasons()
+    assert set(view.data.main_reason) == {"lovely"}  # The answer is “good”, so “dirty” is not its reason.
+
+
 def test_three_answers_have_no_single_line():
     class Three:
         def predict_proba(self, texts):
@@ -117,7 +150,7 @@ def test_wrong_requests_are_refused():
     case = explore_text(Adds(), "awful room", target="bad")
     for ask in (lambda: case.why(plot="pie"), lambda: case.tipping_points(plot="pie"), lambda: case.why(method="lime"),
                 lambda: case.why(method="integrated_gradients"), lambda: case.second_opinion(),
-                lambda: case.report("x.html", ["shaky_reasons"])):
+                lambda: case.shaky_reasons(), lambda: case.report("x.html", ["shaky_reasons"])):
         with pytest.raises(ValueError):
             ask()
     with pytest.raises(TypeError):

@@ -1,6 +1,7 @@
 """Explain one text from several sides, by hiding its words."""
 from __future__ import annotations
 
+from copy import copy
 from importlib.util import find_spec
 from pathlib import Path
 import re
@@ -14,10 +15,15 @@ from .gradients import captum_available
 from .shapley import exact_shapley
 
 METHODS = ("exact", "shap", "integrated_gradients")
-VIEWS = ("why", "second_opinion", "tipping_points")
+VIEWS = ("why", "shaky_reasons", "second_opinion", "tipping_points")
 MAX_EXACT_WORDS = 10
 MAX_SHAP_WORDS = 100
 _MODEL_CALLS = 1200
+# Shaky Reasons is offered only where it was tested: from 5 words, and short texts for networks. The lead was
+# fixed before its final test on new data.
+MIN_SHAKY_WORDS = 5
+_REPEATS = 6
+_CLEAR_LEAD = .15
 
 
 def explore_text(model, text, *, target=None, tokenizer=None, classes=None, limit=None, device="cpu", name=None):
@@ -72,10 +78,34 @@ class _Plain:
         self.classes = _named(classes, range(found.shape[1]) if given is None else
                               [c.item() if isinstance(c, np.generic) else c for c in given], found.shape[1])
 
+    def again(self, text):
+        return _Plain(self.model, text, self.classes)
+
+    def other_ways(self):
+        """The same model with other ways to hide words. Leaving them out is the only one here."""
+        return []
+
     def chances(self, kept):
         texts = [" ".join(self.text[a:b] for (a, b), keep in zip(self.spans, row) if keep) if not row.all() else self.text
                  for row in kept]
         return np.asarray(self.model.predict_proba(texts), dtype=float)
+
+
+class _LeftOut:
+    """A network that is sent texts with the hidden words left out."""
+
+    def __init__(self, network):
+        self.network = network
+
+    def chances(self, kept):
+        import torch
+        from .torch_structured import _evaluation
+        net = self.network
+        texts = [" ".join(net.text[a:b] for (a, b), keep in zip(net.spans, row) if keep) for row in kept]
+        found = net.tokenizer(texts, padding=True, return_tensors="pt")
+        with _evaluation(net.model), torch.inference_mode():
+            logits = net._logits(found["input_ids"].to(net.device), found["attention_mask"].to(net.device))
+            return torch.softmax(logits, dim=1).cpu().numpy().astype(float)
 
 
 class _Network:
@@ -84,7 +114,7 @@ class _Network:
     hidden = "Hidden words are replaced by the model's own blank."
 
     def __init__(self, model, tokenizer, text, classes, device):
-        self.model, self.text, self.spans, self.device = model, text, _find_words(text), device
+        self.model, self.tokenizer, self.text, self.spans, self.device = model, tokenizer, text, _find_words(text), device
         if not getattr(tokenizer, "is_fast", False):
             raise ValueError("explore_text needs a fast tokenizer, which knows where each token sits in the text")
         config = getattr(model, "config", None)
@@ -111,6 +141,19 @@ class _Network:
             raise ValueError("explore_text needs a model with at least two answers")
         given = getattr(config, "id2label", None) or {}
         self.classes = _named(classes, [given.get(i, i) for i in range(count)], count)
+
+    def again(self, text):
+        return _Network(self.model, self.tokenizer, text, self.classes, self.device)
+
+    def other_ways(self):
+        """The same model with other ways to hide words: its other special tokens, and leaving them out."""
+        tool, ways = self.tokenizer, []
+        for blank in dict.fromkeys((tool.unk_token_id, tool.pad_token_id, tool.mask_token_id)):
+            if blank is not None and blank != self.blank:
+                way = copy(self)
+                way.blank = blank
+                ways.append(way.chances)
+        return [*ways[:2], *([_LeftOut(self).chances] if tool.pad_token_id is not None else [])]
 
     def _logits(self, ids, mask):
         out = self.model(input_ids=ids, attention_mask=mask)
@@ -153,7 +196,7 @@ class TextCase:
     def __init__(self, reader, *, target=None, limit=None, name=None):
         if limit is not None and (isinstance(limit, bool) or not 0 < limit < 1):
             raise ValueError("limit must be between 0 and 1")
-        self._reader, self._seen, self._found, self._skipped = reader, {}, {}, {}
+        self._reader, self._seen, self._found, self._skipped, self._repeats = reader, {}, {}, {}, None
         self.text, self.classes = reader.text, reader.classes
         self.spans = reader.spans
         self.words = [_bare(self.text[a:b]) for a, b in self.spans]
@@ -237,6 +280,11 @@ class TextCase:
             self._found[method] = self._explain(method)
         return self._found[method]
 
+    def _tables(self):
+        """One row with every word hidden, and one with every word showing."""
+        columns = [f"word {i}" for i in range(len(self.words))]
+        return tuple(pd.DataFrame([[v] * len(columns)], columns=columns) for v in (0., 1.))
+
     def _explain(self, method):
         count = len(self.words)
         if method == "integrated_gradients":
@@ -247,13 +295,12 @@ class TextCase:
                 raise
             return Attribution(method, self.target, dict(enumerate(values)), self.chance, self.blank_chance,
                                metadata={"scale": "probability", "steps": steps, "additivity_residual": gap, "library": "captum"})
-        columns = [f"word {i}" for i in range(count)]
-        hidden, shown = (pd.DataFrame([[v] * count], columns=columns) for v in (0., 1.))
+        hidden, shown = self._tables()
         if method == "exact":
-            result = exact_shapley(_Words(self), hidden, shown, self.target)
+            result = exact_shapley(_Asks(self._ask, self.classes), hidden, shown, self.target)
         else:
             once = 2 * count + 1
-            result = shap_explain(_Words(self), hidden, shown, self.target,
+            result = shap_explain(_Asks(self._ask, self.classes), hidden, shown, self.target,
                                   max_evals=once * max(2, min(10, _MODEL_CALLS // once)))[0]
         result.values = dict(enumerate(result.values.values()))
         for key in ("background_rows", "background_given"):  # The comparison is with a blank text, not past cases.
@@ -274,6 +321,43 @@ class TextCase:
                 found.append(method)
         return found
 
+    # Asking again
+
+    @property
+    def _side(self):
+        """1 when the target is the answer, and -1 when it is not."""
+        return 1 if bool(self._is_target(self._ask(self._without([()])))[0]) else -1
+
+    def _main(self, values):
+        """The word that pushed hardest towards the answer that was given."""
+        return max(values, key=lambda i: self._side * values[i])
+
+    def _why_not_shaky(self):
+        if self._reader.network and len(self.words) > MAX_EXACT_WORDS:
+            return f"Shaky Reasons has only been tested on networks with texts of up to {MAX_EXACT_WORDS} words."
+        if len(self.words) < MIN_SHAKY_WORDS:
+            return f"Shaky Reasons needs a text of at least {MIN_SHAKY_WORDS} words."
+        return None
+
+    def _ask_again(self):
+        """The explanation and up to six repeats: other ways of hiding words, then the text without one other word."""
+        if self._repeats is None:
+            first = self.explanation().values
+            main = self._main(first)
+            others = [i for i in range(len(self.words)) if i != main]
+            self._repeats = [first]
+            ways = self._reader.other_ways()
+            self._other_ways = len(ways)
+            for chances in ways:
+                found = exact_shapley(_Asks(chances, self.classes), *self._tables(), self.target)
+                self._repeats.append(dict(enumerate(found.values.values())))
+            for gone in np.random.default_rng(2000).permutation(others)[:_REPEATS - len(ways)]:
+                kept = [i for i in range(len(self.words)) if i != gone]
+                shorter = " ".join(self.text[a:b] for a, b in (self.spans[i] for i in kept))
+                case = TextCase(self._reader.again(shorter), target=self.target, limit=self.limit)
+                self._repeats.append(dict(zip(kept, case.explanation().values.values())))
+        return self._repeats
+
     # Views
 
     def why(self, plot=None, method=None):
@@ -282,6 +366,16 @@ class TextCase:
         for m in methods:
             self.explanation(m)
         return text_views.why(self, methods, plot, [] if method else list(self._skipped.values()))
+
+    def shaky_reasons(self, plot=None):
+        """Whether one word can be named as the main reason. Plots: dots, ranges."""
+        reason = self._why_not_shaky()
+        if reason:
+            raise ValueError(reason)
+        results = self._ask_again()
+        first, second = sorted((self._side * v for v in results[0].values()), reverse=True)[:2]
+        lead = 1 - max(second, 0) / first if first > 0 else 0
+        return text_views.shaky(self, results, [self._main(v) for v in results], lead >= _CLEAR_LEAD, self._side, plot)
 
     def _second(self, first):
         return next((m for m in self._available() if m != first), None)
@@ -342,7 +436,8 @@ class TextCase:
 
     def report(self, path, views=None, *, title=None):
         """Write a page that needs no code to read. It holds the whole text."""
-        wanted = [v for v in VIEWS if v != "second_opinion" or self._second(self.method)] if views is None else list(views)
+        fits = {"shaky_reasons": self._why_not_shaky() is None, "second_opinion": self._second(self.method) is not None}
+        wanted = [v for v in VIEWS if fits.get(v, True)] if views is None else list(views)
         if not wanted or not set(wanted) <= set(VIEWS) or len(set(wanted)) != len(wanted):
             raise ValueError(f"views must be chosen from {', '.join(VIEWS)}")
         made = {v: self.why(method=self.method) if v == "why" else getattr(self, v)() for v in wanted}
@@ -355,14 +450,15 @@ class TextCase:
         return f"<TextCase: {self.chance:.1%} chance of {self.target}, {len(self.words)} words>"
 
 
-class _Words:
+class _Asks:
     """Lets the table methods hide and show words: each column is 1 when its word shows."""
 
-    def __init__(self, case):
-        self.case, self.classes = case, case.classes
+    def __init__(self, chances, classes):
+        self._chances, self.classes = chances, classes
 
     def predict_proba(self, table):
-        return self.case._ask(np.asarray(table, dtype=float) > .5)
+        kept = np.asarray(table, dtype=float) > .5
+        return np.concatenate([self._chances(kept[i:i + 64]) for i in range(0, len(kept), 64)])
 
 
 def _bare(word):

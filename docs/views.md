@@ -104,6 +104,7 @@ the model's order. Leave `target` out to explain the model's own answer.
 | View | Question | Plots |
 |---|---|---|
 | `case.why()` | Which words moved the answer? | `words`, `bars` |
+| `case.shaky_reasons()` | Can you name one word as the main reason? | `dots`, `ranges` |
 | `case.second_opinion()` | Does another method point to the same words? | `sides`, `agreement` |
 | `case.tipping_points()` | Which words, when hidden, flip the answer? | `one_word`, `fewest` |
 
@@ -111,9 +112,21 @@ the model's order. Leave `target` out to explain the model's own answer.
 - **Hidden words** are replaced by the network's own blank, or left out for other models. This can leave a sentence nobody would write.
 - **Fewest words** is certain for up to 10 words. For longer texts, the page says when there may be a smaller set.
 - **Time:** a longer text can take about a minute without a graphics card.
-- Shaky Reasons is for tables only. Its rule has not been tested on text.
 - Words must be separated by spaces, so Chinese and Japanese texts need their words split first.
 - A report shows the whole text. Check that you may share it.
+
+### Can you trust one word?
+
+Shaky Reasons asks seven times: once as it is, then with other words taken out and, for networks, with other
+ways of hiding words. It says *Steady* only if the same word comes first every time and the next word pushes at
+least 15% less.
+
+We fixed that rule, then tested it on 800 texts from four public datasets it had not seen, using simple models whose
+true main word can be worked out. Steady words were right 98.4% of the time (439 of 446), against 82.4% if you always
+trust the first word. It called 56% of texts steady.
+
+On one network, DistilBERT, with 75 short reviews, all 47 steady words matched a fuller calculation. So for networks it is
+offered for texts of 5 to 10 words only. For other models it needs at least 5 words, and was tested up to 40. All the texts were in English.
 
 ## Limits
 

@@ -233,6 +233,26 @@ def _lime_warning(case, found):
 
 # Shaky Reasons
 
+def _dots(mains):
+    """One dot for each try, filled when the first answer came back."""
+    same = mains.count(mains[0])
+    return (f"<p class='dots' role='img' aria-label='{same} of {len(mains)}'>" +
+            "".join(f"<i{'' if m == mains[0] else ' class=no'}></i>" for m in sorted(mains, key=lambda m: m != mains[0])) + "</p>")
+
+
+def _ranges(rows):
+    """How far each reason moved across the tries. ``rows`` holds (name, sizes in points)."""
+    low = min(0, *(min(p) for _, p in rows)) * 1.2
+    high = max(max(p) for _, p in rows) * 1.2 or 1
+    place = lambda v: (v - low) / (high - low) * 100
+    return "<div class='why flat rg'>" + "".join(
+        f"<div class='st'>{_label(name)}<span class='tr'><u style='left:{place(min(p)):.2f}%;width:{place(max(p)) - place(min(p)):.2f}%'></u>" +
+        "".join(f"<em style='left:{place(v):.2f}%'></em>" for v in p) + f"</span><span class='v'>{min(p):.0f} to {max(p):.0f} points</span></div>"
+        for name, p in rows) + (f"<div class='st ax'><b></b><span class='tr'><span>{low:.0f}</span><span>{high:.0f} points</span></span>"
+                                "<span class='v'></span></div></div>") + (
+        "<p class='note'>Below 0 means it pushed the other way in that try.</p>" if low <= -.5 else "")
+
+
 def shaky(case, method, results, mains, plot):
     first, tries = mains[0], len(mains)
     counts = pd.Series(mains).value_counts()
@@ -245,20 +265,12 @@ def shaky(case, method, results, mains, plot):
         summary = (f"Shaky. {name} was the main reason {counts[first]} of {tries} times. " +
                    ", ".join(f"{case.labels[f]} {counts[f]}" for f in others) + ".")
     advice = "" if steady else "<p>Do not rely on one main reason here. Name them together.</p>"
-    dots = (f"<p class='dots' role='img' aria-label='{counts[first]} of {tries}'>" +
-            "".join(f"<i{'' if m == first else ' class=no'}></i>" for m in sorted(mains, key=lambda m: m != first)) + "</p>")
+    dots = _dots(mains)
     side = case._side(results[0].prediction, results[0].baseline)
     rivals = list(dict.fromkeys([first, *counts.index, *sorted(case.features, key=lambda f: -side * results[0].values[f])]))[:max(3, len(counts))]
     points = {f: [100 * side * r.values[f] for r in results] for f in rivals}
-    low = min(0, *(min(p) for p in points.values()))
-    high = max(max(p) for p in points.values()) * 1.2 or 1
-    place = lambda v: (v - low) / (high - low) * 100
     verb = "raised" if side > 0 else "lowered"
-    ranges = "<div class='why flat rg'>" + "".join(
-        f"<div class='st'>{_label(case.labels[f])}<span class='tr'><u style='left:{place(min(p)):.2f}%;width:{place(max(p)) - place(min(p)):.2f}%'></u>" +
-        "".join(f"<em style='left:{place(v):.2f}%'></em>" for v in p) + f"</span><span class='v'>{min(p):.0f} to {max(p):.0f} points</span></div>"
-        for f, p in points.items()) + (f"<div class='st ax'><b></b><span class='tr'><span>{low:.0f}</span><span>{high:.0f} points</span></span>"
-                                       "<span class='v'></span></div></div>")
+    ranges = _ranges([(case.labels[f], p) for f, p in points.items()])
     how = (f"We asked {tries} times: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases. "
            "Steady means the answer does not depend on how we asked. It does not mean the decision is fair or correct.")
     if not case.separate_groups:

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - New: `explore` shows one decision from four sides. **Why** shows what moved the score. **Shaky Reasons** asks again to see whether the main reason holds up. **Second Opinion** compares two methods. **Tipping Points** finds what would flip the decision. Each has a choice of plots, and `case.report()` writes a page that needs no code to read. See `docs/views.md`.
-- New: `explore_text` explains one text. **Why** highlights the words that moved the answer, **Second Opinion** compares two methods, and **Tipping Points** finds the words that flip it. It takes Hugging Face classifiers and scikit-learn text pipelines.
+- New: `explore_text` explains one text. **Why** highlights the words that moved the answer, **Shaky Reasons** says whether one word can be named as the main reason, **Second Opinion** compares two methods, and **Tipping Points** finds the words that flip it. It takes Hugging Face classifiers and scikit-learn text pipelines.
 - New: Integrated Gradients for PyTorch table models, through Captum. `TorchTableAdapter` takes an `encode` step, so these models can start from tables with words and missing values.
 - New: `exact_shapley` gives exact reasons for up to 12 columns.
 - The `torch` and `all` extras now install Captum, which brings Matplotlib, and need PyTorch 2.3 or later. Before, it was 2.0.

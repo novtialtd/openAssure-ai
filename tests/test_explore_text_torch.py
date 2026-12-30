@@ -61,6 +61,25 @@ def test_both_methods_add_up_and_can_be_compared(tmp_path):
     assert all(p.grad is None for p in model.parameters())
 
 
+def test_shaky_reasons_also_tries_other_ways_of_hiding_words():
+    tool, model = tokenizer("plain"), network()
+    case = explore_text(model, "the room was awful and cold", tokenizer=tool, target="LABEL_1")
+    view = case.shaky_reasons()
+    assert len(view.data) == 7 and "3 times with other ways of hiding words, and 3 times" in view._repr_html_()
+    ways = case._reader.other_ways()
+    kept = np.array([[True, True, False, True, True, False], [True] * 6])
+    model.eval()
+    with torch.no_grad():
+        ids = tool("the room awful and", return_tensors="pt")["input_ids"]
+        left_out = torch.softmax(model(input_ids=ids).logits, 1)[0].numpy()
+    assert ways[2](kept)[0] == pytest.approx(left_out, abs=1e-5)
+    for way in ways:
+        assert way(kept)[1] == pytest.approx(case._ask(kept)[1], abs=1e-5)  # Nothing hidden: always the same answer.
+    assert len({tuple(way(kept)[0].round(7)) for way in ways}) == 3
+    with pytest.raises(ValueError, match="only been tested"):
+        explore_text(model, "one two " * 6, tokenizer=tool).shaky_reasons()
+
+
 def test_texts_and_models_that_do_not_fit_are_refused():
     tool = tokenizer("plain")
     with pytest.raises(ValueError, match="tokens long"):
