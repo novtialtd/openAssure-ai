@@ -90,3 +90,11 @@ def test_texts_and_models_that_do_not_fit_are_refused():
     many.config.problem_type = "multi_label_classification"
     with pytest.raises(ValueError, match="one answer"):
         explore_text(many, TEXT, tokenizer=tool)
+
+
+def test_works_without_captum_and_says_how_to_add_it(monkeypatch):
+    monkeypatch.setattr("openassureai.text_case.captum_available", lambda: False)
+    case = explore_text(network(), TEXT, tokenizer=tokenizer("plain"), target="LABEL_1")
+    assert "openassureai[captum]" in case.why()._body(True) and "openassureai[captum]" not in case.why(method="exact")._body(True)
+    with pytest.raises(ValueError, match=r"openassureai\[captum\]"):
+        case.second_opinion()

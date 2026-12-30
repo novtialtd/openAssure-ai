@@ -11,7 +11,7 @@ import pandas as pd
 
 from . import text_views
 from .core import Attribution, shap_explain
-from .gradients import captum_available
+from .gradients import ADD_CAPTUM, captum_available
 from .shapley import exact_shapley
 
 METHODS = ("exact", "shap", "integrated_gradients")
@@ -267,7 +267,7 @@ class TextCase:
             if not self._reader.network:
                 return "Integrated Gradients needs a PyTorch network."
             if not captum_available():
-                return 'Integrated Gradients needs Captum: pip install "openassureai[torch]"'
+                return 'Integrated Gradients needs Captum: pip install "openassureai[captum]"'
         return None
 
     def explanation(self, method=None):
@@ -365,7 +365,10 @@ class TextCase:
         methods = [method] if method else self._available()
         for m in methods:
             self.explanation(m)
-        return text_views.why(self, methods, plot, [] if method else list(self._skipped.values()))
+        notes = [] if method else list(self._skipped.values())
+        if not method and self._reader.network and not captum_available():
+            notes.append(ADD_CAPTUM)
+        return text_views.why(self, methods, plot, notes)
 
     def shaky_reasons(self, plot=None):
         """Whether one word can be named as the main reason. Plots: dots, ranges."""
@@ -385,7 +388,8 @@ class TextCase:
         first = first or self.method
         second = second or self._second(first)
         if second is None:
-            raise ValueError("No second method suits this case. Integrated Gradients needs a PyTorch network and Captum.")
+            raise ValueError("No second method suits this text. " + (
+                self._why_not("integrated_gradients") or "Integrated Gradients is the usual method here."))
         if first == second:
             raise ValueError("Choose two different methods")
         return text_views.second(self, first, self.explanation(first), second, self.explanation(second), plot)

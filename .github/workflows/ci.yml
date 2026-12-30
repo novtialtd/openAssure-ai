@@ -99,6 +99,21 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install '.[all,dev]' 'lightgbm>=4.6,<5'
       - run: python -m pytest -q -W error tests/test_lightgbm.py
+  # Kept apart from the audited jobs: Captum brings Pillow, which has no release without
+  # CVE-2026-137940. OpenAssure never opens an image with it.
+  captum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install '.[captum,shap,integrations,dev]'
+      - run: python -m pip check
+      - run: python -c "import captum.attr, transformers, shap"
+      - run: python -m pytest -q -W error tests/test_explore_torch.py tests/test_explore_text_torch.py
   studio-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15

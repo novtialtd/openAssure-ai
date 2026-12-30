@@ -6,18 +6,21 @@ import pytest
 # LightGBM is tested in its own CI job. Every release up to 4.7.0 has an unfixed
 # vulnerability (CVE-2026-92786), so it is not in this package's extras.
 collect_ignore = [] if importlib.util.find_spec("lightgbm") else ["test_lightgbm.py"]
+# Captum has its own CI job too: it brings Pillow, which has an unfixed vulnerability (CVE-2026-137940).
+if not importlib.util.find_spec("captum"):
+    collect_ignore += ["test_explore_torch.py", "test_explore_text_torch.py"]
 
 
 def pytest_addoption(parser):
     parser.addoption("--verify-inventory",action="store_true",help="Compare selected IDs and database classification to the reviewed inventory")
     parser.addoption("--without-postgres",action="store_true",help="Deselect live PostgreSQL tests")
     parser.addoption("--require-full", action="store_true", default=False,
-                     help="require SHAP, LIME, torch, Captum, XGBoost, transformers and service dependencies; fail if any test is skipped")
+                     help="require SHAP, LIME, torch, XGBoost, transformers and service dependencies; fail if any test is skipped")
 
 
 def pytest_configure(config):
     if config.getoption("--require-full"):
-        for module in ("shap","openassureai._lime.lime_tabular","torch","captum.attr","fastapi","httpx","uvicorn","cryptography","xgboost","transformers"):
+        for module in ("shap","openassureai._lime.lime_tabular","torch","fastapi","httpx","uvicorn","cryptography","xgboost","transformers"):
             try:
                 importlib.import_module(module)
             except Exception as exc:

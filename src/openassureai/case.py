@@ -9,7 +9,7 @@ import pandas as pd
 
 from . import views
 from .core import SklearnAdapter, frame, lime_explain, score, shap_explain
-from .gradients import TorchTableAdapter, captum_available, integrated_gradients
+from .gradients import ADD_CAPTUM, TorchTableAdapter, captum_available, integrated_gradients
 from .shapley import MAX_EXACT_FEATURES, TooSlow, exact_shapley
 from .tables import MAX_BACKGROUND, align, category_columns, check_numbers, is_missing, pick_background
 
@@ -116,7 +116,7 @@ class Case:
             if not self.is_network:
                 return "Integrated Gradients needs a PyTorch network."
             if not captum_available():
-                return 'Integrated Gradients needs Captum: pip install "openassureai[torch]"'
+                return 'Integrated Gradients needs Captum: pip install "openassureai[captum]"'
         if method == "shap" and not find_spec("shap"):
             return 'SHAP is not installed: pip install "openassureai[shap]"'
         if method == "exact" and len(self.features) > MAX_EXACT_FEATURES:
@@ -216,7 +216,10 @@ class Case:
         methods = [method] if method else self._available()
         for m in methods:
             self.explanation(m)
-        return views.why(self, methods, plot, [] if method else list(self._skipped.values()))
+        notes = [] if method else list(self._skipped.values())
+        if not method and self.is_network and not captum_available():
+            notes.append(ADD_CAPTUM)
+        return views.why(self, methods, plot, notes)
 
     def shaky_reasons(self, plot=None, method=None):
         """Whether the main reason stays the same when asked again. Plots: dots, ranges."""

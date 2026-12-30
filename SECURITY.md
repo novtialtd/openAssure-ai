@@ -14,7 +14,10 @@ suggested mitigation where possible.
 ## Release controls
 
 Run the verifier against a fresh installation. The supported reference profile
-excludes Pillow. CPU PyTorch uses a public-version advisory lookup plus
+excludes Pillow, so it leaves out the optional `captum` extra, which installs Pillow
+through Matplotlib. Pillow 13.0.0 has an unfixed vulnerability (CVE-2026-137940) that
+lets a crafted image crash a program. OpenAssure does not open images with Pillow.
+CPU PyTorch uses a public-version advisory lookup plus
 independent matching of the pip installation report to the public wheel index
 and installed RECORD checks. These checks cannot detect every native library
 issue, compromised index, or coordinated RECORD and file modification.

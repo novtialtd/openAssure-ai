@@ -8,6 +8,9 @@ from .core import Attribution, TorchAdapter, frame, score, target_index
 from .tables import MAX_BACKGROUND, align, pick_background
 
 
+ADD_CAPTUM = 'Integrated Gradients can also explain this network. To add it: pip install "openassureai[captum]"'
+
+
 class TorchTableAdapter(TorchAdapter):
     """A PyTorch classifier for tables, with the step that turns a table into its inputs.
 
@@ -71,7 +74,7 @@ def integrated_gradients(adapter, background, observation, target, *, max_backgr
         import torch
         from captum.attr import IntegratedGradients
     except ImportError as exc:
-        raise ImportError('Integrated Gradients needs Captum: pip install "openassureai[torch]"') from exc
+        raise ImportError('Integrated Gradients needs Captum: pip install "openassureai[captum]"') from exc
     bg, x = frame(background), frame(observation)
     if len(x) != 1 or bg.empty or list(x.columns) != list(bg.columns):
         raise ValueError("One observation and matching nonempty background required")
