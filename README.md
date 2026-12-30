@@ -74,6 +74,8 @@ case.tipping_points()   # What would flip the decision?
 case.report("report.html")
 ```
 
+For text, use `explore_text`. It highlights the words that moved the answer and finds the ones that flip it.
+
 In a notebook, each view appears when it is the last line of a cell. See
 [Four views of one decision](https://github.com/novtialtd/openAssure-ai/blob/main/docs/views.md).
 
@@ -105,9 +107,9 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 | Table classifier in PyTorch | `TorchAdapter`; `explore` for Integrated Gradients through Captum | Yes | Yes |
 | Table regression, scikit-learn style or PyTorch | `RegressionAdapter`, `TorchRegressionAdapter` | Yes | Yes |
 | Forecast built on past values | `ForecastAdapter` | Yes | No |
-| Text classifier | `explain_text`, `TorchTextAdapter` | Yes | No |
+| Text classifier | `explore_text`, `explain_text`, `TorchTextAdapter` | Yes | No |
 | Image classifier | `explain_image`, `grad_cam`, `TorchVisionAdapter` | Yes | No |
-| Hugging Face text classifier (tested: BERT, DistilBERT, RoBERTa) | `explain_text`, `TorchTextAdapter` | Yes | No |
+| Hugging Face text classifier (tested: BERT, DistilBERT, RoBERTa) | `explore_text`, `explain_text`, `TorchTextAdapter` | Yes | No |
 | Hugging Face image classifier (tested: ViT, ResNet) | `explain_image`, `TorchVisionAdapter`; `grad_cam` for ResNet | Yes | No |
 | Graph model | `explain_graph`, `TorchGraphAdapter` | Yes | No |
 

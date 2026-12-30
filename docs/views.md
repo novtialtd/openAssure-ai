@@ -83,8 +83,40 @@ they are worked out from its raw scores. For more than two results, name them in
 Integrated Gradients needs each input to come from one column. If it cannot add up to the score, it
 says so instead of giving an answer.
 
+## Text
+
+`explore_text` explains one text by hiding its words.
+
+```python
+from openassureai import explore_text
+
+case = explore_text(model, "It is hard to find anything bad about this hotel.", tokenizer=tokenizer,
+                    classes=["negative", "positive"], target="negative")
+case.why()
+```
+
+![A report on one made-up review that a real model misreads](images/text.png)
+
+`model` is a Hugging Face classifier with its fast tokenizer. A scikit-learn pipeline whose
+`predict_proba` takes a list of texts works too, without `tokenizer`. `classes` names the answers in
+the model's order. Leave `target` out to explain the model's own answer.
+
+| View | Question | Plots |
+|---|---|---|
+| `case.why()` | Which words moved the answer? | `words`, `bars` |
+| `case.second_opinion()` | Does another method point to the same words? | `sides`, `agreement` |
+| `case.tipping_points()` | Which words, when hidden, flip the answer? | `one_word`, `fewest` |
+
+- **Methods:** exact Shapley for up to 10 words and SHAP for up to 100. Networks also get Integrated Gradients through Captum, which gives the second opinion.
+- **Hidden words** are replaced by the network's own blank, or left out for other models. This can leave a sentence nobody would write.
+- **Fewest words** is certain for up to 10 words. For longer texts, the page says when there may be a smaller set.
+- **Time:** a longer text can take about a minute without a graphics card.
+- Shaky Reasons is for tables only. Its rule has not been tested on text.
+- Words must be separated by spaces, so Chinese and Japanese texts need their words split first.
+- A report shows the whole text. Check that you may share it.
+
 ## Limits
 
-- Table classifiers only: not regression, text or images yet.
+- Tables and texts, for models that pick one answer: not regression or images yet.
 - Exact Shapley is left out when it would take more than about 20 seconds. `method="exact"` waits for it.
 - Tipping Points changes numbers, not words.
