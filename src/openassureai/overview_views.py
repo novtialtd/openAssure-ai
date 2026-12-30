@@ -1,0 +1,272 @@
+"""Pages for an overview of many cases."""
+from __future__ import annotations
+
+from html import escape
+from math import ceil, floor
+
+import numpy as np
+import pandas as pd
+from scipy.stats import spearmanr
+
+from .views import CSS, NAMES, View, _bar, _choose, _label, _limit, _page, _plots, _table, show
+
+SHOWN = 6
+_LOW, _HIGH = np.array([150, 190, 235]), np.array([12, 40, 84])
+_WIDTH, _DOT, _TALL = 490, 7, 76
+
+
+def many(noun):
+    if noun.lower().endswith("person"):
+        return noun[:-6] + ("People" if noun[-6] == "P" else "people")
+    if noun[-1:] == "y" and noun[-2:-1] not in "aeiou":
+        return noun[:-1] + "ies"
+    return noun + ("es" if noun.endswith(("s", "x", "ch", "sh")) else "s")
+
+
+def _count(n, noun):
+    return f"{n:,} {noun if n == 1 else many(noun)}"
+
+
+def _and(names):
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _order(size):
+    return sorted(size, key=lambda f: -size[f])
+
+
+def _bars(rows):
+    most = max(size for _, size, _ in rows) or 1
+    return "<div class='why flat'>" + "".join(
+        f"<div class='st'>{_label(name)}{_bar('ink', 0, max(0, size) / most * 100)}<span class='v'>{escape(text)}</span></div>"
+        for name, size, text in rows) + "</div>"
+
+
+def _same(contributions):
+    """How many places from the top are the same in both halves of the cases, split at random."""
+    rows = np.random.default_rng(0).permutation(len(contributions))
+    halves = [_order(contributions.iloc[part].abs().mean().to_dict()) for part in np.array_split(rows, 2)]
+    return next((i for i, (a, b) in enumerate(zip(*halves)) if a != b), len(contributions.columns))
+
+
+# Which details matter most
+
+def _points(size):
+    return "under 1 point" if size < .5 else "1 point" if size < 1.5 else f"{size:.0f} points"
+
+
+def _ranked(overview, size):
+    order = _order(size)
+    shown = order if len(order) <= SHOWN + 1 else order[:SHOWN]
+    rows = [(overview.labels[f], size[f], _points(size[f])) for f in shown]
+    rest = [size[f] for f in order[len(shown):]]
+    if rest:
+        rows.append((f"The other {len(rest)} details", sum(rest), f"{_points(sum(rest))} together"))
+    return _bars(rows)
+
+
+def _places(values):
+    """Each value's place among the others, from 0 to 1. A missing value has none."""
+    values = pd.to_numeric(pd.Series(values), errors="coerce").astype(float)
+    return values.rank(method="average", pct=True).to_numpy()
+
+
+def _swarm(overview, contributions, order):
+    """One dot for each case. Dots that share a place are spread evenly up and down."""
+    sizes = 100 * contributions[order].to_numpy()
+    low, high = min(0., sizes.min()), max(0., sizes.max())
+    step = max(1., 5. * ceil((high - low) / 60))
+    low, high = floor(low / step) * step, ceil(high / step) * step or step
+    place = lambda v: (v - low) / (high - low) * 100
+    rows, blank, words = "", False, False
+    for j, f in enumerate(order):
+        word = f in overview.words
+        missing = overview.used[f].isna().to_numpy()
+        rank = np.full(len(missing), .5) if word else _places(overview.used[f].to_numpy())
+        blank, words = blank or missing.any(), words or word
+        strips = {}
+        for i in np.argsort(sizes[:, j], kind="stable"):
+            strips.setdefault(int(place(sizes[i, j]) / 100 * _WIDTH // _DOT), []).append(i)
+        dots = ""
+        for members in strips.values():
+            members = members[::2] + members[1::2][::-1]
+            gap = min(_DOT, _TALL / max(len(members) - 1, 1))
+            for n, i in enumerate(members):
+                if missing[i]:
+                    kind, colour = " class='no'", ""
+                else:
+                    kind = " class='wd'" if word else ""
+                    colour = "" if word else f";background:rgb({','.join(str(int(c)) for c in _LOW + (_HIGH - _LOW) * rank[i])})"
+                dots += f"<em{kind} style='left:{place(sizes[i, j]):.2f}%;top:calc(50% + {(n - (len(members) - 1) / 2) * gap:.1f}px){colour}'></em>"
+        rows += f"<div class='st'>{_label(overview.labels[f])}<span class='tr'><s style='left:{place(0):.2f}%'></s>{dots}</span></div>"
+    zero = f"<span class='zero' style='left:{place(0):.2f}%'>0</span>" if 30 < place(0) < 70 else ""
+    ends = ("0" if low == 0 else f"Lowered by {show(-low)}", "0" if high == 0 else f"Raised by {show(high)}")
+    key = "<span>Low value <i></i> High value</span>" + ("<span><u></u>Left blank</span>" if blank else "") + (
+        "<span><u class='wd'></u>Words, which have no low or high</span>" if words else "")
+    return (f"<div class='why flat sw' role='img' aria-label='How each detail moved the chance for {escape(_count(len(sizes), overview.noun))}'>{rows}"
+            f"<div class='st ax'><b></b><span class='tr'><span>{ends[0]}</span>{zero}<span>{ends[1]}</span></span></div></div>"
+            f"<p class='key ks ramp'>{key}</p>" + _reading(overview, contributions, order[0]))
+
+
+def _reading(overview, contributions, first):
+    """How to read the first row, only when low and high values clearly pull in opposite directions."""
+    if first in overview.words:
+        return ""
+    values = pd.to_numeric(overview.used[first], errors="coerce").to_numpy(dtype=float)
+    known = ~np.isnan(values)
+    if len(np.unique(values[known])) < 2 or contributions[first][known].nunique() < 2:
+        return ""
+    link = spearmanr(values[known], contributions[first].to_numpy()[known])[0]
+    if abs(link) < .5:
+        return ""
+    low, high = ("raise", "lower") if link < 0 else ("lower", "raise")
+    return f"<p class='note'>Read the first row like this: low values, the pale dots, mostly {low} the chance, and high values mostly {high} it.</p>"
+
+
+def _shaps(overview, method, contributions, plot, code):
+    size = (100 * contributions.abs().mean()).to_dict()
+    order = _order(size)
+    every = f"Every {overview.noun}"
+    plots = [("Ranked bars", "bars", f"How far each detail moves the chance of {overview.outcome}, up or down, for the average {overview.noun}.",
+              _ranked(overview, size)),
+             (every, "every_case", f"Each dot is one {overview.noun}. Dots on the right had a higher chance of {overview.outcome} because of "
+              "that detail. Darker dots have a higher value.", _swarm(overview, contributions, order[:SHOWN]))]
+    used, given, same = len(overview.used), len(overview.cases), _same(contributions)
+    picked = f", picked at random from {given:,}" if given > used else ""
+    check = "Split at random into two halves, "
+    check += (f"the {'whole order' if same == len(order) else f'top {same}'} {'is' if same == len(order) else 'come in'} the same{'' if same == len(order) else ' order'} in both."
+              if same > 1 else "both put the same detail first, but not the same one second." if same else
+              "they do not agree on the first detail, so treat the order as rough.")
+    note = (f"<p class='note'><b>{NAMES[method]}</b> worked out the reasons for {escape(_count(used, overview.noun))}{picked}, "
+            f"compared with {len(overview._first.used):,} past cases. {check}</p>")
+    return _plots("relies_on", plots, plot, code, subject="overview") + note
+
+
+def _unsure(order, tries):
+    """Groups of neighbours in the order that swap places in more than 1 in 20 resamples."""
+    groups, group = [], [order[0]]
+    for a, b in zip(order, order[1:]):
+        if (tries[a] <= tries[b]).mean() > .05:
+            group.append(b)
+        else:
+            groups.append(group)
+            group = [b]
+    return [g for g in [*groups, group] if len(g) > 1]
+
+
+def _permuted(overview, code):
+    auc, drop, tries, asked = overview._permutation()
+    order = _order(drop)
+    shown = order if len(order) <= SHOWN + 1 else order[:SHOWN]
+    text = lambda v: f"{v:.3f} lower" if v >= .0005 else "no lower"
+    html = _bars([(overview.labels[f], drop[f], text(drop[f])) for f in shown])
+    score = f"The score is AUC: {auc:.2f} now, and 0.5 would be guessing."
+    if auc < .55:
+        score += " This model hardly beats guessing here, so these results say little."
+    rest = [abs(drop[f]) for f in order[len(shown):]]
+    if rest:
+        score += f" The other {len(rest)} details each change it by {ceil(max(rest) * 1000 - 1e-9) / 1000:.3f} or less."
+    close = [_and([overview.labels[f] for f in g]) for g in _unsure(shown, tries)]
+    unsure = f" Too close to put in order: {'; '.join(close)}." if close else ""
+    command = "<p class='cmd'>In code: <code>overview.relies_on(method=\"permutation\")</code></p>" if code else ""
+    return (f"<p class='cap'>How much worse the model ranks {escape(many(overview.noun))} when one detail is shuffled between them.</p>{html}"
+            f"<p class='note'>{score}</p>{command}<p class='note'><b>Permutation importance</b> asks a different question: what the model needs to be right. "
+            f"It uses what really happened to {_count(asked, escape(overview.noun))}.{escape(unsure)}</p>")
+
+
+def relies_on(overview, methods, plot):
+    usual = methods[0] != "permutation"
+    contributions = overview._contributions() if usual else None
+    size = contributions.abs().mean().to_dict() if usual else overview._permutation()[1]
+    top = [overview.labels[f] for f in _order(size)[:2]]
+
+    def body(code):
+        parts = [(NAMES[m], _shaps(overview, m, contributions, plot, code)) if m != "permutation" else
+                 ("Permutation importance", _permuted(overview, code)) for m in methods]
+        return _choose("Method", parts)
+
+    data = pd.DataFrame({"detail": _order(size), "average_move" if usual else "auc_drop": [size[f] for f in _order(size)]})
+    if usual and "permutation" in methods:
+        data["auc_drop"] = [overview._permutation()[1][f] for f in data["detail"]]
+    view = View("relies_on", "Which details matter most?", f"Mostly {_and(top)}.", body, data)
+    view.top = top
+    return view
+
+
+# What decisions came down to
+
+def _close(counts):
+    """Reasons so near the most common one that another group of cases could put them first."""
+    top = counts.iloc[0]
+    return [f for f in counts.index[1:] if counts[f] < top and top - counts[f] < 1.645 * (top + counts[f]) ** .5]
+
+
+def main_reasons(overview, decision, answers):
+    word = overview.above if decision == "above" else overview.below
+    title = f"What were {many(overview.noun)} {word.lower()} for?" if overview.named_decision and word.lower().endswith("ed") else f"Main reasons: {word}"
+    total, steady = len(answers), int(answers["steady"].sum())
+    counts = answers["main_reason"].value_counts()
+    counts = counts.loc[sorted(counts.index, key=lambda f: (-counts[f], overview.features.index(f)))]
+    used, shaky = len(overview.used), total - steady
+    if not total:
+        summary, rest = f"None of the {_count(used, overview.noun)} had this decision.", ""
+    else:
+        first = [overview.labels[f] for f in counts.index if counts[f] == counts.iloc[0]]
+        summary = (f"{first[0]} is the most common main reason: {counts.iloc[0]} of {total}." if len(first) == 1 else
+                   f"{_and(first)} are the most common main reasons: {counts.iloc[0]} each, of {total}.")
+        close = [overview.labels[f] for f in _close(counts)] if len(first) == 1 else []
+        if close:
+            summary += f" {_and(close)} {'is' if len(close) == 1 else 'are'} close enough that another group could put {'it' if len(close) == 1 else 'one of them'} first."
+        rest = ("Every main reason is steady." if not shaky else f"{steady} of the {total} main reasons are steady. "
+                f"For the other {shaky if shaky > 1 else 'one'}, give more than one reason.")
+
+    def body(code):
+        if not total:
+            return f"<p>{escape(summary)}</p>"
+        firm = answers.loc[answers["steady"].astype(bool), "main_reason"].value_counts()
+        shown, most, rows = list(counts.index[:8]), counts.iloc[0], ""
+        for f in shown:
+            a, b = firm.get(f, 0) / most * 100, (counts[f] - firm.get(f, 0)) / most * 100
+            bars = (f"<i class='ink' style='left:0;width:{a:.2f}%'></i>" if a else "") + (
+                f"<i class='sh{'' if a else ' all'}' style='left:{a:.2f}%;width:{b:.2f}%'></i>" if b else "")
+            rows += f"<div class='st'>{_label(overview.labels[f])}<span class='tr'>{bars}</span><span class='v'>{_count(int(counts[f]), escape(overview.noun))}</span></div>"
+        left = counts.iloc[8:]
+        more = f"<p class='note'>{len(left)} other details were the main reason for {_count(int(left.sum()), escape(overview.noun))}.</p>" if len(left) else ""
+        given = "" if decision == "above" else 'decision="below"'
+        command = f"<p class='cmd'>In code: <code>overview.main_reasons({given})</code></p>" if code else ""
+        return (f"<p><b>{escape(summary)}</b> {rest}</p><p class='cap'>The main reason for each {escape(overview.noun)}, checked with Shaky Reasons.</p>"
+                f"<div class='why flat'>{rows}</div><p class='key ks'><span><i class='ink'></i>Steady: the same main reason every time</span>"
+                f"<span><i class='sh all'></i>Shaky: it changed, so do not name it alone</span></p>{more}{command}")
+
+    view = View("main_reasons", title, f"{summary} {rest}".strip(), body, answers)
+    view.total, view.steady, view.word = total, steady, word
+    return view
+
+
+# The overview itself, and the report
+
+def card(overview):
+    rows = [["Which details matter most", "<code>overview.relies_on()</code>"]]
+    if overview.limit is not None:
+        rows.append(["What decisions came down to", "<code>overview.main_reasons()</code>"])
+    rows.append(["A page to share", "<code>overview.report(\"overview.html\")</code>"])
+    return (f"<div class='oa'><style>{CSS}</style><p>Ready to explain {_count(len(overview.used), escape(overview.noun))}. "
+            f"This can take a few minutes the first time.</p><div class='menu'>{_table(['To see', 'Run'], rows)}</div></div>")
+
+
+def write_report(overview, path, relies, reasons, title):
+    title = title or f"What this {overview.name} relies on"
+    lead = f"Mostly {_and([f'<b>{escape(t)}</b>' for t in relies.top])}."
+    if reasons is not None:
+        total, shaky = reasons.total, reasons.total - reasons.steady
+        side = escape(reasons.word.lower()) if overview.named_decision else f"{'at or above' if reasons.word == overview.above else 'below'} the limit"
+        lead += f" Of {_count(len(overview.used), escape(overview.noun))}, {total} {'was' if total == 1 else 'were'} {side}"
+        lead += f" (the limit is {_limit(overview)})." if overview.named_decision else f" of {_limit(overview)}."
+        if shaky:
+            lead += f" For {shaky} of those, the main reason changes when we ask again."
+    parts = "".join(f"<section><h2>{escape(v.title)}</h2>{v._body(False)}</section>" for v in (relies, reasons) if v is not None)
+    about = ("<section><p class='note'>An overview describes the model, not the world. A detail that matters here is not proven to cause "
+             f"{escape(overview.outcome)}.</p><p class='note'>Made with OpenAssure AI</p></section>")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_page(title, f"<h1>{escape(title)}</h1><p class='lead'>{lead}</p>{parts}{about}"), encoding="utf-8")
+    return path

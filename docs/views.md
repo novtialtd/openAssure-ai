@@ -36,7 +36,7 @@ name them: `case.why(method="lime", plot="bars")`. The numbers behind any view a
 | SHAP | `shap` | Any table classifier. The usual choice. Needs the `shap` extra. |
 | Exact Shapley | `exact` | Up to 12 columns. Tries every combination, so nothing is estimated. |
 | LIME | `lime` | Cases with no missing numbers. Its fit is always shown, because its reasons can be rough. |
-| Integrated Gradients | `integrated_gradients` | PyTorch networks. Worked out by Captum. Needs the `torch` extra. |
+| Integrated Gradients | `integrated_gradients` | PyTorch networks. Worked out by Captum. Needs the `captum` extra. |
 
 ## Read the results
 
@@ -70,8 +70,12 @@ current browser. It contains this case's values, so treat it like the data it ca
 ## PyTorch networks
 
 ```bash
-python -m pip install "openassureai[torch,shap]"
+python -m pip install "openassureai[captum,shap]"
 ```
+
+The `captum` extra adds Integrated Gradients. Without it, networks are explained with SHAP. It is separate
+because Captum also installs Pillow, which has a security problem with no fix yet (CVE-2026-137940): a crafted
+image can crash a program. OpenAssure does not open images with Pillow.
 
 ```python
 case = explore(network, past_cases, applicant, target="missed", limit=0.30, encode=encode)
@@ -110,7 +114,7 @@ the model's order. Leave `target` out to explain the model's own answer.
 | `case.second_opinion()` | Does another method point to the same words? | `sides`, `agreement` |
 | `case.tipping_points()` | Which words, when hidden, flip the answer? | `one_word`, `fewest` |
 
-- **Methods:** exact Shapley for up to 10 words and SHAP for up to 100. Networks also get Integrated Gradients through Captum, which gives the second opinion.
+- **Methods:** exact Shapley for up to 10 words and SHAP for up to 100. Networks also get Integrated Gradients through the `captum` extra, which gives the second opinion.
 - **Hidden words** are replaced by the network's own blank, or left out for other models. This can leave a sentence nobody would write.
 - **Fewest words** is certain for up to 10 words. For longer texts, the page says when there may be a smaller set.
 - **Time:** a longer text can take about a minute without a graphics card.
@@ -129,6 +133,37 @@ trust the first word. It called 56% of texts steady.
 
 On one network, DistilBERT, with 75 short reviews, all 47 steady words matched a fuller calculation. So for networks it is
 offered for texts of 5 to 10 words only. For other models it needs at least 5 words, and was tested up to 40. All the texts were in English.
+
+## The whole model
+
+`explore_all` explains many cases and shows what the model relies on.
+
+```python
+from openassureai import explore_all
+
+overview = explore_all(model, past_cases, applicants, target="missed", limit=0.30, actual=what_happened,
+                       outcome="missed payments", noun="applicant", above="Declined", below="Approved")
+overview.relies_on()
+overview.main_reasons()
+overview.report("overview.html")
+```
+
+| View | Question | Plots |
+|---|---|---|
+| `overview.relies_on()` | Which details matter most? | `bars`, `every_case` |
+| `overview.main_reasons()` | What were people declined for, and which of those reasons hold up? | one |
+
+- **Main reasons** shows the main reason for each case at or above the limit. Each one goes through Shaky Reasons,
+  and gets the same answer as `explore` gives for that case alone. Use `decision="below"` for the other cases.
+  If another reason is close behind the most common one, the page says so.
+- **The order** is checked by splitting the cases at random into two halves. The page says how many places match.
+- **Permutation importance** appears when you pass `actual`, what really happened to each case. It asks what the
+  model needs to be right, so its order can differ from SHAP's. Details too close to put in order are named.
+  Details that go together, such as income and savings, can hide each other's importance.
+- **Time:** up to 200 cases are explained, picked at random. That can take several minutes, and it says so first.
+  A lower `max_cases` is faster; 20 is the smallest.
+
+An overview describes the model, not the world. A detail that matters here is not proven to cause anything.
 
 ## Limits
 

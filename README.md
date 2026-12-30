@@ -74,6 +74,8 @@ case.tipping_points()   # What would flip the decision?
 case.report("report.html")
 ```
 
+To see what the model relies on across many cases, use `explore_all`. See [the guide](https://github.com/novtialtd/openAssure-ai/blob/main/docs/views.md#the-whole-model).
+
 For text, use `explore_text`. It highlights the words that moved the answer and finds the ones that flip it.
 
 In a notebook, each view appears when it is the last line of a cell. See
@@ -82,7 +84,7 @@ In a notebook, each view appears when it is the last line of a cell. See
 For a full walk-through, from training a loan model to a finished report, see the
 [lending example](https://github.com/novtialtd/openAssure-ai/blob/main/docs/lending.md).
 
-Other extras are `torch`, `studio`, `evidence` and `all`.
+Other extras are `torch`, `studio`, `evidence` and `all`, plus `captum`, which `all` leaves out.
 
 ## What is included
 
@@ -104,7 +106,7 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 | Table classifier, scikit-learn style (`predict_proba` or `decision_function`) | `SklearnAdapter` | Yes | Yes |
 | XGBoost, through `XGBClassifier` or `XGBRegressor` | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
 | LightGBM, through `LGBMClassifier` or `LGBMRegressor` (see known limits below) | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
-| Table classifier in PyTorch | `TorchAdapter`; `explore` for Integrated Gradients through Captum | Yes | Yes |
+| Table classifier in PyTorch | `TorchAdapter`; `explore`, with Integrated Gradients through the `captum` extra | Yes | Yes |
 | Table regression, scikit-learn style or PyTorch | `RegressionAdapter`, `TorchRegressionAdapter` | Yes | Yes |
 | Forecast built on past values | `ForecastAdapter` | Yes | No |
 | Text classifier | `explore_text`, `explain_text`, `TorchTextAdapter` | Yes | No |
