@@ -3,7 +3,7 @@
 Open-source assurance for AI models. See why a model made a decision, test whether
 the explanation holds up, and watch for changes over time.
 
-This is a release candidate (2.0.0rc18). It gives evidence about model behaviour. It does
+This is a release candidate (2.0.0rc19). It gives evidence about model behaviour. It does
 not prove cause and effect, certify fairness or guarantee legal compliance.
 
 ![Studio explaining one prediction from a synthetic fraud model](https://raw.githubusercontent.com/novtialtd/openAssure-ai/main/docs/images/studio.png)

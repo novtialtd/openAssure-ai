@@ -1,4 +1,4 @@
-"""Smoke test of the installed package. Run it outside the source folder: python verify_package.py 2.0.0rc18"""
+"""Smoke test of the installed package. Run it outside the source folder: python verify_package.py 2.0.0rc19"""
 
 from importlib import metadata
 from pathlib import Path
@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sklearn.linear_model import LogisticRegression
 
 import openassureai
-from openassureai import SklearnAdapter, shap_explain
+from openassureai import SklearnAdapter, explore, explore_all, shap_explain
 from openassureai.binding import TabularBinding
 from openassureai.studio import create_studio
 
@@ -21,6 +21,8 @@ def main(version):
     x = pd.DataFrame(np.random.default_rng(0).normal(size=(100, 3)), columns=["a", "b", "c"])
     adapter = SklearnAdapter(LogisticRegression().fit(x, x.a > 0))
     assert shap_explain(adapter, x.head(20), x.iloc[[50]], True)[0].summary()[0]["feature"] == "a"
+    assert explore(adapter, x, x.iloc[[50]], target=True).main_reason == "a"
+    assert explore_all(adapter, x, x.head(20), target=True).relies_on().data["detail"][0] == "a"
     model = TabularBinding("demo", "v1", SklearnAdapter(LogisticRegression().fit(x, (x.a > 0).astype(int))),
                            x.head(20), targets=[1])
     token = "t" * 40

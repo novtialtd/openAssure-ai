@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0rc19
 
 - New: `explore` shows one decision from four sides. **Why** shows what moved the score. **Shaky Reasons** asks again to see whether the main reason holds up. **Second Opinion** compares two methods. **Tipping Points** finds what would flip the decision. Each has a choice of plots, and `case.report()` writes a page that needs no code to read. See `docs/views.md`.
 - New: `explore_text` explains one text. **Why** highlights the words that moved the answer, **Shaky Reasons** says whether one word can be named as the main reason, **Second Opinion** compares two methods, and **Tipping Points** finds the words that flip it. It takes Hugging Face classifiers and scikit-learn text pipelines.

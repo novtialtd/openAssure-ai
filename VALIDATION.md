@@ -1,19 +1,20 @@
 # Validation
 
-Results for `openassureai` 2.0.0rc18, measured on 29 and 30 December 2026.
+Results for `openassureai` 2.0.0rc19, measured on 30 December 2026.
 
 ## On GitHub Actions
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11, 3.12 and 3.13, all optional packages | 367 passed on each |
-| Windows, Python 3.12, all optional packages | 367 passed |
-| Ubuntu, Python 3.12, required packages only | 296 passed, 34 skipped |
-| Google Colab's versions, Python 3.13 | Both notebooks ran; 320 tests passed, 12 skipped |
+| Ubuntu, Python 3.11, 3.12 and 3.13, the `all` packages | 428 passed on each |
+| Windows, Python 3.12, the `all` packages | 428 passed |
+| Ubuntu, Python 3.12, required packages only | 355 passed, 36 skipped |
+| Google Colab's versions, Python 3.13 | All 3 notebooks ran; 380 tests passed, 13 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
+| Ubuntu, Python 3.12, Captum 0.9.0 | 11 passed |
 | Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
 | Studio in Chromium at 1440, 820 and 390 px | Passed |
-| Known vulnerabilities in installed packages | None found, except LightGBM (CVE-2026-92786, no fix released), which is installed only in its own job |
+| Known vulnerabilities in installed packages | None found in the `all` packages. LightGBM (CVE-2026-92786) and Pillow (CVE-2026-137940), which Captum installs, have problems with no fix released. Each is installed only in its own job |
 | Lint and security scan on `src` | Clean |
 | Built package installed on its own in a fresh environment | Passed |
 
@@ -21,10 +22,11 @@ Results for `openassureai` 2.0.0rc18, measured on 29 and 30 December 2026.
 
 | Check | Result |
 | --- | --- |
-| Full suite | 362 passed, 2 skipped |
+| Full suite, run in parts | 428 passed |
+| Captum tests | 11 passed |
 | Studio in Microsoft Edge: three widths, words and missing values, and large models | Passed |
 
-The Hugging Face and LightGBM test files were skipped on this computer. They ran on GitHub.
+`tools/verify_huggingface.py`, which downloads a trained model, was run on GitHub only.
 
 ## Repeat the checks
 
