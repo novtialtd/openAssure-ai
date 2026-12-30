@@ -1,0 +1,552 @@
+"""Pages for the views of one case. No scripts: the plot buttons are plain form controls."""
+from __future__ import annotations
+
+from html import escape
+from pathlib import Path
+from uuid import uuid4
+
+import numpy as np
+import pandas as pd
+
+from .tables import is_missing
+
+NAMES = {"shap": "SHAP", "exact": "Exact Shapley", "lime": "LIME", "integrated_gradients": "Integrated Gradients"}
+SHOWN = 5
+
+
+def pretty(name):
+    text = str(name).replace("_", " ").strip()
+    return text[:1].upper() + text[1:]
+
+
+def show(value):
+    """A value as people write it."""
+    if is_missing(value):
+        return "not known"
+    if isinstance(value, (bool, np.bool_)):
+        return "yes" if value else "no"
+    if not isinstance(value, (int, float, np.number)):
+        return str(value)
+    value = float(value)
+    if value == round(value) and abs(value) < 1e15:
+        return f"{value:,.0f}"
+    if abs(value) >= 1000:
+        return f"{value:,.1f}"
+    return f"{value:.4g}"
+
+
+def _points(size):
+    return "under 1" if abs(size) < .5 else f"{abs(size):.0f}"
+
+
+def _limit(case):
+    return f"{100 * case.limit:g}%"
+
+
+def _moved(size, unit="it by "):
+    return f"{'raised' if size > 0 else 'lowered'} {unit}{_points(size)}"
+
+
+def _order(values):
+    return sorted(values, key=lambda f: -abs(values[f]))
+
+
+class View:
+    """One view of a case. It shows itself in a notebook; ``data`` holds the numbers behind it."""
+
+    def __init__(self, name, title, summary, body, data):
+        self.name, self.title, self.summary, self.data = name, title, summary, data
+        self._body = body
+
+    def _repr_html_(self):
+        return f"<div class='oa'><style>{CSS}</style>{self._body(True)}</div>"
+
+    def export_html(self, path):
+        """Save this view as a page of its own."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(_page(self.title, f"<h1>{escape(self.title)}</h1>{self._body(False)}"), encoding="utf-8")
+        return path
+
+    def __repr__(self):
+        return f"{self.title}: {self.summary}"
+
+
+def _choose(label, options, start=0):
+    """Buttons that switch between panels. ``options`` holds (name, html)."""
+    if len(options) == 1:
+        return options[0][1]
+    group = "oa" + uuid4().hex[:10]
+    inputs = "".join(f"<input type='radio' class='i{i}' name='{group}' id='{group}{i}'{' checked' if i == start else ''}>"
+                     for i in range(len(options)))
+    buttons = "".join(f"<label class='l{i}' for='{group}{i}'>{escape(name)}</label>" for i, (name, _) in enumerate(options))
+    panels = "".join(f"<div class='p p{i}'>{html}</div>" for i, (_, html) in enumerate(options))
+    return f"<div class='pick' role='group' aria-label='{label}'>{inputs}<div class='tabs'><span>{label}</span>{buttons}</div>{panels}</div>"
+
+
+def _plots(call, plots, plot, code, given=""):
+    """Plots of one result. ``plots`` holds (name, argument, caption, html)."""
+    known = [p[1] for p in plots]
+    if plot is not None and plot not in known:
+        raise ValueError(f"plot must be one of {', '.join(known)}")
+    options = []
+    for name, argument, caption, html in plots:
+        said = ", ".join(x for x in (given, "" if argument == known[0] else f'plot="{argument}"') if x)
+        note = f"<p class='cmd'>In code: <code>case.{call}({escape(said, quote=False)})</code></p>" if code else ""
+        options.append((name, f"<p class='cap'>{escape(caption)}</p>{html}{note}"))
+    return _choose("Plot", options, known.index(plot) if plot else 0)
+
+
+def _table(head, rows):
+    return ("<table><thead><tr>" + "".join(f"<th>{escape(h)}</th>" for h in head) + "</tr></thead><tbody>" +
+            "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows) + "</tbody></table>")
+
+
+def _label(name, value=""):
+    return f"<b>{escape(name)}{f'<small>{escape(value)}</small>' if value else ''}</b>"
+
+
+def _bar(kind, left, width):
+    return f"<span class='tr'><i class='{kind}' style='left:{left:.2f}%;width:{width:.2f}%'></i></span>"
+
+
+# Why
+
+def _groups(case, values):
+    """The five strongest details, then the rest as one."""
+    order = _order(values)
+    shown = order if len(order) <= SHOWN + 1 else order[:SHOWN]
+    rows = [(case.labels[f], show(case.row[f].iloc[0]), 100 * values[f]) for f in shown]
+    rest = order[len(shown):]
+    if rest:
+        rows.append((f"The other {len(rest)} details", "", 100 * sum(values[f] for f in rest)))
+    return rows
+
+
+def _limit_line(case, low, wide):
+    if case.limit is None:
+        return ""
+    text = f"{case.above} from {_limit(case)}" if case.named_decision else f"Limit {_limit(case)}"
+    at = (100 * case.limit - low) / wide
+    side = " class='before'" if at > .6 else ""
+    return f"<div class='lim' style='--x:{at:.4f}'><span{side}>{escape(text)}</span></div>"
+
+
+def _steps(case, result):
+    rows, at = _groups(case, result.values), 100 * result.baseline
+    ends = [0, at, 100 * result.prediction] + ([100 * case.limit] if case.limit else [])
+    for _, _, size in rows:
+        at += size
+        ends.append(at)
+    low = min(ends)
+    wide = (max(ends) - low) * 1.02 or 1
+    place = lambda v: (v - low) / wide * 100
+    whole = lambda name, v: (f"<div class='st'>{_label(name)}{_bar('ink', place(0), place(v) - place(0))}"
+                             f"<span class='v'>{v:.0f}%</span></div>")
+    at, html = 100 * result.baseline, whole(f"The average {case.noun}", 100 * result.baseline)
+    for name, value, size in rows:
+        a, at = at, at + size
+        html += (f"<div class='st'>{_label(name, value)}{_bar('up' if size > 0 else 'dn', place(min(a, at)), abs(size) / wide * 100)}"
+                 f"<span class='v'>{_moved(size)}</span></div>")
+    return f"<div class='why'>{_limit_line(case, low, wide)}{html}{whole(f'This {case.noun}', 100 * result.prediction)}</div>"
+
+
+def _bars(case, result):
+    rows = _groups(case, result.values)
+    most = max(abs(r[2]) for r in rows) or 1
+    return "<div class='why flat'>" + "".join(
+        f"<div class='st'>{_label(n, v)}{_bar('up' if d > 0 else 'dn', 0, abs(d) / most * 100)}<span class='v'>{_moved(d)}</span></div>"
+        for n, v, d in rows) + "</div>"
+
+
+def _tug(case, result):
+    up = [(f, 100 * result.values[f]) for f in _order(result.values) if result.values[f] > 0]
+    down = [(f, -100 * result.values[f]) for f in _order(result.values) if result.values[f] < 0]
+    most = max([d for _, d in up[:1] + down[:1]] or [1])
+
+    def side(title, items, kind):
+        total = sum(d for _, d in items)
+        big = [(case.labels[f], d) for f, d in items if d >= 1][:SHOWN]
+        rest = len(items) - len(big)
+        if rest:
+            big.append((f"{rest} smaller detail{'s' if rest > 1 else ''}", total - sum(d for _, d in big)))
+        return (f"<div class='side {kind}'><h4>{escape(title)}<span>{total:.0f} points</span></h4>" + "".join(
+            f"<p><b>{escape(n)}</b> <span>{_points(d)}</span><i style='width:{min(100, d / most * 100):.1f}%'></i></p>" for n, d in big) + "</div>")
+
+    left, right = ("Lowered the chance", "Raised the chance")
+    return f"<div class='tug'>{side(left, down, 'dn')}{side(right, up, 'up')}</div>"
+
+
+def _fit(result):
+    return result.fidelity if result.method == "lime" else None
+
+
+def why(case, methods, plot, skipped):
+    result = case.explanation(methods[0])
+    main = case._main(result)
+    captions = {"steps": f"Start with the average {case.noun} and read down. Each detail moves the chance from where the last one left it.",
+                "bars": "The longer the bar, the more that detail moved the chance.",
+                "tug": "What pulled the chance down, against what pushed it up."}
+
+    def notes(method, found):
+        used = f"Compared with {found.metadata['background_rows']:,} past cases."
+        if method == "shap":
+            return f"<b>SHAP</b> estimates each reason by trying many orders of the details. {used}"
+        if method == "exact":
+            return f"<b>Exact Shapley</b> tries every combination of details, so nothing is estimated. {used}"
+        if method == "integrated_gradients":
+            return ("<b>Integrated Gradients</b> traces how the network's answer builds up from past cases to this one. "
+                    f"The reasons add up to the score. Worked out by Captum. {used}")
+        left = len(case.used) - found.metadata["background_rows"]
+        gone = f" {left} more were left out, because LIME cannot use missing numbers." if left else ""
+        return f"There is no Steps plot, because LIME's reasons do not add up to the score. {used}{gone}"
+
+    def body(code):
+        pages = []
+        for method in methods:
+            found = case.explanation(method)
+            plots = [("Steps", "steps", captions["steps"], _steps(case, found))] if method != "lime" else []
+            plots += [("Ranked bars", "bars", captions["bars"], _bars(case, found)), ("Tug of war", "tug", captions["tug"], _tug(case, found))]
+            chosen = plot if plot in [p[1] for p in plots] or len(methods) == 1 else None
+            html = _plots("why", plots, chosen, code, "" if method == case.method else f'method="{method}"')
+            if method == "lime":
+                html = _lime_warning(case, found) + html
+            pages.append((NAMES[method], f"{html}<p class='note'>{notes(method, found)}</p>"))
+        return _choose("Method", pages) + "".join(f"<p class='note'>{escape(s)}</p>" for s in skipped)
+
+    if plot not in (None, "steps", "bars", "tug"):
+        raise ValueError("plot must be one of steps, bars, tug")
+    if plot == "steps" and methods == ["lime"]:
+        raise ValueError("LIME's reasons do not add up to the score, so there is no Steps plot; use bars or tug")
+    data = pd.DataFrame([{"method": m, "detail": f, "value": case.row[f].iloc[0], "contribution": case.explanation(m).values[f]}
+                         for m in methods for f in _order(case.explanation(m).values)])
+    return View("why", "Why", f"{case.labels[main]} was the main reason.", body, data)
+
+
+def _lime_warning(case, found):
+    fit = found.fidelity
+    text = (f"<b>Weak fit: {fit:.2f} out of 1.</b> LIME explains a simpler copy of the model. Here the copy follows the real "
+            "model only loosely, so treat these reasons as rough.") if fit < .7 else (
+            f"<b>Fit: {fit:.2f} out of 1.</b> LIME explains a simpler copy of the model. This is how closely the copy follows it.")
+    return f"<p class='{'warn' if fit < .7 else 'note'}'>{text}</p>"
+
+
+# Shaky Reasons
+
+def shaky(case, method, results, mains, plot):
+    first, tries = mains[0], len(mains)
+    counts = pd.Series(mains).value_counts()
+    steady = len(counts) == 1
+    name = case.labels[first]
+    if steady:
+        summary = f"Steady. {name} was the main reason all {tries} times."
+    else:
+        others = [f for f in counts.index if f != first]
+        summary = (f"Shaky. {name} was the main reason {counts[first]} of {tries} times. " +
+                   ", ".join(f"{case.labels[f]} {counts[f]}" for f in others) + ".")
+    advice = "" if steady else "<p>Do not rely on one main reason here. Name them together.</p>"
+    dots = (f"<p class='dots' role='img' aria-label='{counts[first]} of {tries}'>" +
+            "".join(f"<i{'' if m == first else ' class=no'}></i>" for m in sorted(mains, key=lambda m: m != first)) + "</p>")
+    side = case._side(results[0].prediction, results[0].baseline)
+    rivals = list(dict.fromkeys([first, *counts.index, *sorted(case.features, key=lambda f: -side * results[0].values[f])]))[:max(3, len(counts))]
+    points = {f: [100 * side * r.values[f] for r in results] for f in rivals}
+    low = min(0, *(min(p) for p in points.values()))
+    high = max(max(p) for p in points.values()) * 1.2 or 1
+    place = lambda v: (v - low) / (high - low) * 100
+    verb = "raised" if side > 0 else "lowered"
+    ranges = "<div class='why flat rg'>" + "".join(
+        f"<div class='st'>{_label(case.labels[f])}<span class='tr'><u style='left:{place(min(p)):.2f}%;width:{place(max(p)) - place(min(p)):.2f}%'></u>" +
+        "".join(f"<em style='left:{place(v):.2f}%'></em>" for v in p) + f"</span><span class='v'>{min(p):.0f} to {max(p):.0f} points</span></div>"
+        for f, p in points.items()) + (f"<div class='st ax'><b></b><span class='tr'><span>{low:.0f}</span><span>{high:.0f} points</span></span>"
+                                       "<span class='v'></span></div></div>")
+    how = (f"We asked {tries} times: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases. "
+           "Steady means the answer does not depend on how we asked. It does not mean the decision is fair or correct.")
+    if not case.separate_groups:
+        how += " There were too few past cases for separate groups, so the groups share some."
+
+    def body(code):
+        head, rest = summary.split(". ", 1)
+        plots = [("Dots", "dots", f"Each dot is one try. A filled dot means {name} was the main reason.", dots),
+                 ("Ranges", "ranges", f"Each dot is one try. It shows how much that detail {verb} the chance.", ranges)]
+        given = "" if method == case.method else f'method="{method}"'
+        return f"<p><b>{escape(head)}.</b> {escape(rest)}</p>{advice}{_plots('shaky_reasons', plots, plot, code, given)}<p class='note'>{how}</p>"
+
+    if plot not in (None, "dots", "ranges"):
+        raise ValueError("plot must be one of dots, ranges")
+    data = pd.DataFrame([{"try": i, "main_reason": m, "chance": r.prediction, **{f: r.values[f] for f in case.features}}
+                         for i, (m, r) in enumerate(zip(mains, results), 1)])
+    view = View("shaky_reasons", "Shaky Reasons", summary, body, data)
+    view.steady = steady
+    return view
+
+
+# Second Opinion
+
+def second(case, first, a, other, b, plot):
+    va, vb = a.values, b.values
+    oa, ob = _order(va), _order(vb)
+    same = next((i for i, (x, y) in enumerate(zip(oa, ob)) if x != y), len(oa))
+    top = oa[:7]
+    against = [f for f in oa[:SHOWN] if va[f] * vb[f] < 0]
+    na, nb = NAMES[first], NAMES[other]
+    if same > 1:
+        summary = f"They agree on the {'whole order' if same == len(oa) else f'top {same} reasons, in the same order'}."
+    elif same == 1:
+        summary = "They agree on the strongest reason, but not on the order after it."
+    else:
+        summary = f"They disagree on the strongest reason. {na} says {case.labels[oa[0]]}. {nb} says {case.labels[ob[0]]}."
+    notes = [f"They also disagree on the direction of: {', '.join(case.labels[f] for f in against)}."] if against else []
+    for name, fit in ((na, _fit(a)), (nb, _fit(b))):
+        if fit is not None:
+            notes.append(f"{name}'s fit is {fit:.2f} out of 1, so treat this as light support, not proof." if fit < .7 else f"{name}'s fit is {fit:.2f} out of 1.")
+
+    def sides():
+        def bar(name, value, most):
+            return f"<p><span>{escape(name)}</span><i class='{'up' if value > 0 else 'dn'}' style='--w:{abs(value) / most if most else 0:.4f}'></i></p>"
+        ma, mb = abs(va[oa[0]]), abs(vb[ob[0]])
+        return ("<div class='duo'>" + "".join(f"<div>{_label(case.labels[f])}<div>{bar(na, va[f], ma)}{bar(nb, vb[f], mb)}</div></div>" for f in oa[:6]) +
+                "</div><p class='key'><i class='up'></i>Raised the chance <i class='dn'></i>Lowered the chance</p>")
+
+    def agreement():
+        n = min(7, len(oa))
+        y = lambda i: (i + .5) / n * 100
+        lines = "".join(f"<line x1='0' y1='{y(i):.2f}' x2='100' y2='{y(ob.index(f)):.2f}'{'' if ob.index(f) == i else ' class=x'} ></line>"
+                        for i, f in enumerate(top[:n]) if ob.index(f) < n)
+        column = lambda name, order: f"<div class='col'><h4>{escape(name)}</h4><ol>{''.join(f'<li>{escape(case.labels[f])}</li>' for f in order[:n])}</ol></div>"
+        return (f"<div class='slope'>{column(na, oa)}<svg viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true' style='height:{48 * n}px'>"
+                f"{lines}</svg>{column(nb, ob)}</div>")
+
+    def body(code):
+        plots = [("Side by side", "sides", "Each method's longest bar is its strongest reason. Compare the order and the colours, not the exact lengths.", sides()),
+                 ("Agreement", "agreement", "The strongest reason is at the top of each list. A flat line means both methods put it in the same place.", agreement())]
+        head = summary if same else summary.split(". ", 1)[0] + "."
+        rest = "" if same else summary.split(". ", 1)[1]
+        return (f"<p><b>{escape(head)}</b> {escape(' '.join(([rest] if rest else []) + notes))}</p>" +
+                _plots("second_opinion", plots, plot, code, f'"{first}", "{other}"'))
+
+    if plot not in (None, "sides", "agreement"):
+        raise ValueError("plot must be one of sides, agreement")
+    data = pd.DataFrame({"detail": oa, first: [va[f] for f in oa], other: [vb[f] for f in oa],
+                         f"{first}_place": range(1, len(oa) + 1), f"{other}_place": [ob.index(f) + 1 for f in oa]})
+    view = View("second_opinion", "Second Opinion", " ".join([summary, *notes]), body, data)
+    view.agree = same
+    return view
+
+
+# Tipping Points
+
+def _dot(kind, x, y):
+    return f"<i class='{kind}' style='left:{x:.2f}%;top:{y:.2f}%'></i>"
+
+
+def _end(values, i):
+    """An end of an axis, rounded to suit its length."""
+    wide = float(values[-1] - values[0]) or 1
+    return show(round(float(values[i]), 2 - int(np.floor(np.log10(wide)))))
+
+
+def _tag(text, x, y, under=False, away=False):
+    under = y < 14 or (under and y <= 86)
+    kind = "at" + (" bl" if under else "") + (" end" if (x > 80 if not away else x > 50) else " start" if (x < 20 or away) else "")
+    return f"<span class='{kind}' style='left:{x:.2f}%;top:{y:.2f}%'>{escape(text)}</span>"
+
+
+def _zone(text, spot):
+    return f"<b class='zone {spot}'>{escape(text)}</b>"
+
+
+def _map(case, a, b, found, grid):
+    xs, ys, chance = grid
+    nx, ny, over = len(xs), len(ys), chance >= case.limit
+    cells = ""
+    for j in range(ny):
+        i = 0
+        while i < nx:
+            k = i
+            while k < nx and over[j, k] == over[j, i]:
+                k += 1
+            if over[j, i]:
+                cells += f"<rect x='{i}' y='{ny - 1 - j}' width='{k - i}' height='1.05'></rect>"
+            i = k
+    fx = lambda v: 100 * ((v - xs[0]) / (xs[1] - xs[0]) + .5) / nx
+    fy = lambda v: 100 - 100 * ((v - ys[0]) / (ys[1] - ys[0]) + .5) / ny
+    x, y = fx(float(case.row[a].iloc[0])), fy(float(case.row[b].iloc[0]))
+    lines = marks = ""
+    if found[a]:
+        t = fx(found[a]["value"])
+        lines += f"<line x1='{x:.2f}' y1='{y:.2f}' x2='{t:.2f}' y2='{y:.2f}'></line>"
+        marks += _dot("tp " + ("l" if t < x else "r"), t, y) + _tag(show(found[a]["value"]), t, y)
+    if found[b]:
+        t = fy(found[b]["value"])
+        lines += f"<line x1='{x:.2f}' y1='{y:.2f}' x2='{x:.2f}' y2='{t:.2f}'></line>"
+        marks += _dot("tp " + ("d" if t > y else "u"), x, t) + _tag(show(found[b]["value"]), x, t, under=t > y)
+    # Each name goes in the corner that has the most of its own colour, away from the marks.
+    corners = {"tl": over[ny // 2:, :nx // 2][::-1], "tr": over[ny // 2:, nx // 2:], "bl": over[:ny // 2, :nx // 2], "br": over[:ny // 2, nx // 2:]}
+    here = ("t" if y < 50 else "b") + ("l" if x < 50 else "r")
+    names = ""
+    for state, text in ((True, case.above), (False, case.below)):
+        share = {c: float((part == state).mean()) - (.2 if c == here else 0) for c, part in corners.items()}
+        spot = max(share, key=share.get)
+        if share[spot] > .5:
+            names += _zone(text, spot)
+            corners.pop(spot)
+    return (f"<div class='plot'><span class='yl'>{escape(case.labels[b])}, from {_end(ys, 0)} up to {_end(ys, -1)}</span>"
+            f"<div class='map'><svg viewBox='0 0 {nx} {ny}' preserveAspectRatio='none' aria-hidden='true'>{cells}</svg>"
+            f"<svg class='arrows' viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'>{lines}</svg>{names}{marks}{_dot('me', x, y)}</div>"
+            f"<div class='xl'><span>{_end(xs, 0)}</span><span>{escape(case.labels[a])}</span><span>{_end(xs, -1)}</span></div></div>")
+
+
+def _line(case, a, found, line):
+    xs, chance = line
+    top = min(100, 10 * np.ceil(max(100 * chance.max(), 100 * case.limit) * 1.1 / 10))
+    fx = lambda v: 100 * (v - xs[0]) / (xs[-1] - xs[0])
+    fy = lambda v: 100 - 100 * v / top
+    now = float(case.row[a].iloc[0])
+    points = " ".join(f"{fx(v):.2f},{fy(100 * c):.2f}" for v, c in zip(xs, chance))
+    marks = _dot("me", fx(now), fy(100 * case.chance)) + _tag(f"Now: {show(now)}", fx(now), fy(100 * case.chance), under=case.chance < case.limit, away=True)
+    if found[a]:
+        t = found[a]
+        marks += _dot("me ring", fx(t["value"]), fy(100 * t["chance"])) + _tag(
+            f"Flips: {show(t['value'])}", fx(t["value"]), fy(100 * t["chance"]), under=case.chance >= case.limit, away=True)
+    left = fx(now) > 50
+    return (f"<div class='plot'><span class='yl'>Chance of {escape(case.outcome)}, up to {top:.0f}%</span><div class='map ln'>"
+            f"<i class='over' style='height:{fy(100 * case.limit):.1f}%'></i><svg class='arrows' viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'>"
+            f"<polyline points='{points}'></polyline></svg>{_zone(case.above, 'tl' if left else 'tr')}{_zone(case.below, 'br' if left else 'bl')}{marks}</div>"
+            f"<div class='xl'><span>{_end(xs, 0)}</span><span>{escape(case.labels[a])}</span><span>{_end(xs, -1)}</span></div></div>")
+
+
+def tipping(case, details, found, line, grid, both, plot, chosen):
+    flips = [f for f in details if found[f]]
+    now = {f: float(case.row[f].iloc[0]) for f in details}
+    other = case.below if case.chance >= case.limit else case.above
+    if flips:
+        nearest = flips[0]
+        summary = f"{case.labels[nearest]} of {show(found[nearest]['value'])} instead of {show(now[nearest])} would flip the decision."
+    else:
+        summary = "No single change to these details flips the decision, within the values seen in past cases."
+    table = _table(["Change only this", "Now", "Flips at"],
+                   [[escape(case.labels[f]), escape(show(now[f])), f"<b>{escape(show(found[f]['value']))}</b>" if found[f] else "Does not flip"] for f in details])
+    wide = max(100 * case.chance, 100 * case.limit, *(100 * found[f]["chance"] for f in flips)) * 1.15
+    rows = [("As it is now", "", case.chance)] + [(case.labels[f], f"{show(now[f])} to {show(found[f]['value'])}", found[f]["chance"]) for f in flips]
+    before = f"<div class='why'>{_limit_line(case, 0, wide)}" + "".join(
+        f"<div class='st'>{_label(n, v)}{_bar('up' if c >= case.limit else 'dn', 0, 100 * c / wide * 100)}<span class='v'>{100 * c:.1f}%"
+        f"{' ' + escape((case.above if c >= case.limit else case.below).lower()) if case.named_decision else ''}</span></div>" for n, v, c in rows) + "</div>"
+    plots = []
+    if grid is not None:
+        plots.append(("Map", "map", f"The dot is this {case.noun}. " + ("Each arrow stops where the decision flips." if any(found[f] for f in details[:2]) else
+                      "No change to one of these alone flips the decision."), _map(case, *details[:2], found, grid) + table))
+    towards = "" if not found[details[0]] else (" Follow it to the " + ("left" if found[details[0]]["value"] < now[details[0]] else "right") + " until the decision flips.")
+    plots.append(("Line", "line", f"How the chance changes as only {case.labels[details[0]]} changes.{towards}", _line(case, details[0], found, line) + table))
+    if flips:
+        plots.append(("Before and after", "before_after", "Each row changes only that one detail, just enough to flip the decision.", before))
+    if both:
+        def cut(f):
+            alone, shared = found[f]["value"] - now[f], both[f] - now[f]
+            word = "less" if alone < 0 else "more"
+            row = lambda name, kind, size: (f"<p><span>{name}</span><i class='{kind}' style='--w:{size / alone * .95:.4f}'></i><em>{escape(show(round(abs(size), 10)))} {word}</em></p>")
+            return f"<div>{_label(case.labels[f])}<div>{row('Alone', 'mute', alone)}{row('Together', 'dn', shared)}</div></div>"
+        a, b = details[:2]
+        plots.append(("Combined changes", "combined", "Sharing the change between two details means a smaller change to each one.",
+                      f"<div class='duo cut'>{cut(a)}{cut(b)}</div><p class='res'>{escape(case.labels[a])} {escape(show(both[a]))} and {escape(case.labels[b])} "
+                      f"{escape(show(both[b]))} together: <b>{100 * both['chance']:.1f}%{', ' + escape(other.lower()) if case.named_decision else ''}</b></p>"))
+    known = [p[1] for p in plots]
+    if plot is not None and plot not in known:
+        reasons = {"map": "Map needs two details", "before_after": "No single change flips the decision", "combined": "No shared change was found for these two details"}
+        raise ValueError(reasons.get(plot, "plot must be one of map, line, before_after, combined"))
+    notes = ["These are answers from the model, not a promise of a different result."]
+    if not chosen:
+        notes.insert(0, "You did not say which details can really change, so these are the numbers that mattered most.")
+    back = [case.labels[f] for f in flips if not found[f]["stays"]]
+    if back:
+        notes.insert(0, f"Going further can flip it back for: {', '.join(back)}.")
+
+    def body(code):
+        given = ", ".join(f'"{f}"' for f in details)
+        return f"<p>{escape(summary)}</p>{_plots('tipping_points', plots, plot, code, given)}<p class='note'>{escape(' '.join(notes))}</p>"
+
+    data = pd.DataFrame([{"detail": f, "now": now[f], "flips_at": found[f]["value"] if found[f] else np.nan,
+                          "chance_there": found[f]["chance"] if found[f] else np.nan} for f in details])
+    view = View("tipping_points", "Tipping Points", summary, body, data)
+    view.together = both
+    return view
+
+
+# The case itself, and the report
+
+def _facts(case):
+    lead = f"The chance of {escape(case.outcome)} is {100 * case.chance:.1f}%"
+    if case.limit is not None:
+        lead = f"<b>{escape(case.decision)}.</b> {lead}, and the limit is {_limit(case)}"
+    return f"{lead}."
+
+
+def _compared(case):
+    used, given = len(case.used), len(case.background)
+    return f"Compared with {used:,} past cases" + (f", picked at random from {given:,}." if given > used else ".")
+
+
+def card(case):
+    rows = [["Why the model gave this score", "<code>case.why()</code>"], ["Whether the main reason holds up", "<code>case.shaky_reasons()</code>"],
+            ["Whether another method agrees", "<code>case.second_opinion()</code>"]]
+    if case.limit is not None:
+        rows.append(["What would flip the decision", "<code>case.tipping_points()</code>"])
+    rows.append(["A page to share", "<code>case.report(\"report.html\")</code>"])
+    return f"<div class='oa'><style>{CSS}</style><p>{_facts(case)}<br>{_compared(case)}</p><div class='menu'>{_table(['To see', 'Run'], rows)}</div></div>"
+
+
+def write_report(case, path, made, title):
+    main = case.main_reason
+    result = case.explanation()
+    if title is None:
+        what = f"Why this {case.noun} was {case.decision.lower()}" if case.named_decision and case.decision else f"Why this {case.noun} scored {100 * case.chance:.0f}%"
+        title = what
+    lead = f"The model put the chance of {escape(case.outcome)} at <b>{100 * case.chance:.0f}%</b>. "
+    if case.limit is not None:
+        lead += f"The limit is {_limit(case)}. "
+    lead += f"The main reason was <b>{escape(case.labels[main])}: {escape(show(case.row[main].iloc[0]))}</b>."
+    heads = {"why": "What moved the score", "shaky_reasons": "Can you rely on the main reason?", "second_opinion": "Does a second method agree?",
+             "tipping_points": "What would change the decision?"}
+    parts = "".join(f"<section><h2>{heads[name]}</h2>{view._body(False)}</section>" for name, view in made.items())
+    details = _table(["Detail", "Value"], [["Method", NAMES[case.method]], ["Details used by the model", str(len(case.features))],
+                                           ["Average for the past cases", f"{100 * result.baseline:.1f}%"], ["Exact score", f"{100 * case.chance:.1f}%"]])
+    about = (f"<section><h2>About this report</h2><p>It describes how the model behaves. It does not prove what causes {escape(case.outcome)}. "
+             f"{_compared(case)}</p><details><summary>Technical details</summary>{details}</details><p class='note'>Made with OpenAssure AI</p></section>")
+    name = f"<p class='q'>{escape(case.name)}</p>" if case.name else ""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_page(title, f"{name}<h1>{escape(title)}</h1><p class='lead'>{lead}</p>{parts}{about}"), encoding="utf-8")
+    return path
+
+
+def _page(title, body):
+    return ("<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            f"<title>{escape(title)}</title><style>body{{margin:0;background:#fff}}{CSS}</style></head><body><main class='oa page'>{body}</main></body></html>")
+
+
+_SWITCH = "".join(f".oa .pick>.i{i}:checked~.p{i}{{display:block}}.oa .pick>.i{i}:checked~.tabs .l{i}{{color:#17253b;font-weight:600;border-color:#17253b}}"
+                  f".oa .pick>.i{i}:focus-visible~.tabs .l{i}{{outline:2px solid #1f5f8b;outline-offset:2px}}" for i in range(4))
+CSS = (".oa{--o:#d0582b;--b:#2a6fc4;--k:#17253b;--m:#526477;--l:#dce4ed;color-scheme:light;background:#fff;color:var(--k);font:16px/1.6 'Segoe UI',system-ui,sans-serif;"
+       "padding:12px 16px;max-width:860px;box-sizing:border-box;container-type:inline-size}.oa *{box-sizing:border-box;min-width:0}.oa p{margin:0 0 12px}.oa.page{font-size:17px;max-width:868px;margin:auto;padding:52px 24px 80px}"
+       ".oa h1{font-size:40px;line-height:1.1;margin:0 0 14px}.oa h2{font-size:25px;line-height:1.25;margin:0 0 8px}.oa section{margin-top:64px}.oa .q,.oa .note,.oa .cap,.oa .cmd{color:var(--m)}.oa .q{margin:0 0 4px}"
+       ".oa .lead{font-size:20px}.oa .note{margin:16px 0 0;font-size:15px}.oa .cap{margin:18px 0 0}.oa .cmd{margin:16px 0 0;font-size:14px}.oa code{font:14px Consolas,Menlo,monospace;background:none;color:inherit}.oa .warn{background:#fff3d6;border-radius:8px;padding:12px 16px;margin:14px 0 4px}"
+       ".oa .pick{position:relative;margin-top:12px}.oa .pick .pick{margin-top:0}.oa .pick>input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.oa .tabs{display:flex;flex-wrap:wrap;gap:0 22px;border-bottom:1px solid var(--l)}"
+       ".oa .tabs span{color:var(--m);font-size:15px;padding:11px 0;min-width:56px}.oa .tabs label{font-size:16px;padding:10px 0;min-height:44px;margin:0 0 -1px;color:#1f5f8b;cursor:pointer;border-bottom:3px solid transparent;font-weight:400}.oa .p{display:none}" + _SWITCH +
+       ".oa .why{position:relative;margin:28px 0 0;padding-top:34px;--a:210px;--c:140px}.oa .st{display:grid;grid-template-columns:var(--a) 1fr var(--c);align-items:center;min-height:50px}.oa .st b,.oa .duo b{font-weight:600;line-height:1.3;padding-right:12px;overflow-wrap:anywhere}"
+       ".oa .st small{display:block;font-size:14px;font-weight:400;color:var(--m)}.oa .tr{position:relative;height:24px}.oa .tr i{position:absolute;top:0;bottom:0;border-radius:3px;min-width:2px}.oa .v{padding-left:14px;font-size:15px}"
+       ".oa .up{background:var(--o)}.oa .dn{background:var(--b)}.oa .ink{background:var(--k)}.oa .mute{background:#a9b6c4}.oa .lim{position:absolute;top:0;bottom:0;left:calc(var(--a) + (100% - var(--a) - var(--c))*var(--x));border-left:2px dashed #7b8a9b}"
+       ".oa .lim span{position:absolute;left:8px;top:-4px;white-space:nowrap;font-size:14px;color:var(--m)}.oa .lim .before{left:auto;right:8px}.oa .flat{padding-top:0;margin-top:20px}"
+       ".oa .tug{display:grid;grid-template-columns:1fr 1fr;margin-top:24px}.oa .side.dn{background:none;padding-right:18px;border-right:2px solid var(--k);text-align:right}.oa .side.up{background:none;padding-left:18px}.oa h4{font-size:17px;margin:0 0 18px;line-height:1.3}"
+       ".oa .side h4 span{display:block;font-size:25px}.oa .side p{margin:0 0 14px;line-height:1.3}.oa .side b{font-weight:600}.oa .side p span{margin-left:6px;color:var(--m);white-space:nowrap}.oa .side i{display:block;height:20px;border-radius:3px;margin-top:5px;min-width:3px}.oa .side.dn i{background:var(--b);margin-left:auto}.oa .side.up i{background:var(--o)}"
+       ".oa .dots{display:flex;gap:10px;margin:18px 0}.oa .dots i{width:28px;height:28px;border-radius:50%;background:var(--k);border:3px solid var(--k)}.oa .dots .no{background:#fff}"
+       ".oa .rg .st{min-height:58px}.oa .rg .tr{border-bottom:1px solid var(--l)}.oa .tr u{position:absolute;top:2px;height:20px;border-radius:10px;background:#dbe1e8}.oa .tr em{position:absolute;top:5px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--k);opacity:.75}.oa .rg .ax{min-height:28px}.oa .ax .tr{border:0;display:flex;justify-content:space-between;color:var(--m);font-size:14px}"
+       ".oa .duo{margin:22px 0 0;display:grid;gap:18px}.oa .duo>div{display:grid;grid-template-columns:210px 1fr;align-items:center}.oa .duo p{display:flex;align-items:center;gap:12px;margin:3px 0;font-size:15px}.oa .duo p span{flex:0 0 var(--n,90px);color:var(--m);line-height:1.2}.oa .duo p i{flex:none;height:18px;border-radius:3px;min-width:2px;width:calc(var(--w)*(100% - 102px))}"
+       ".oa .cut p i{width:calc(var(--w)*(100% - 230px))}.oa .duo em{font-style:normal;white-space:nowrap}.oa .res{margin:24px 0 0;font-size:17px}.oa .key{margin:20px 0 0;color:var(--m);font-size:14px}.oa .key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}.oa .key .dn{margin-left:18px}"
+       ".oa .slope{display:grid;grid-template-columns:minmax(0,210px) minmax(44px,1fr) minmax(0,210px);gap:0 14px;margin-top:22px;align-items:end}.oa .slope h4{margin:0 0 6px}.oa .slope ol{list-style:none;margin:0;padding:0}.oa .slope li{height:48px;margin:0;display:flex;align-items:center;line-height:1.25;overflow-wrap:anywhere}.oa .slope .col:first-child li{justify-content:flex-end}.oa .slope .col:first-child{text-align:right}"
+       ".oa .slope svg{width:100%}.oa .slope line{stroke:#7b8a9b;stroke-width:3;vector-effect:non-scaling-stroke}.oa .slope line.x{stroke:var(--o)}"
+       ".oa .plot{margin:22px 0}.oa .map{position:relative;height:380px;background:#e2edf9;overflow:hidden}.oa .map svg{position:absolute;inset:0;width:100%;height:100%;fill:#fbe8df}.oa .arrows line,.oa .arrows polyline{stroke:var(--k);stroke-width:2;fill:none;vector-effect:non-scaling-stroke}.oa .arrows polyline{stroke-width:3}.oa .over{position:absolute;left:0;right:0;top:0;background:#fbe8df;border-bottom:2px dashed #7b8a9b}"
+       ".oa .zone,.oa .at,.oa .tp,.oa .me{position:absolute}.oa .zone{font-size:18px;max-width:46%}.oa .zone.tl,.oa .zone.tr{top:6%}.oa .zone.bl,.oa .zone.br{bottom:6%}.oa .zone.tl,.oa .zone.bl{left:4%}.oa .zone.tr,.oa .zone.br{right:4%;text-align:right}.oa .yl,.oa .xl{color:var(--m);font-size:14px}.oa .yl{display:block;margin-bottom:6px}.oa .xl{display:flex;justify-content:space-between;gap:12px;margin-top:6px}"
+       ".oa .me{width:18px;height:18px;border-radius:50%;background:var(--k);margin:-9px}.oa .ring{background:#fff;border:4px solid var(--k)}.oa .tp{width:0;height:0;border:8px solid transparent}.oa .tp.l{border-right:12px solid var(--k);border-left:0;margin:-8px 0 0 -2px}.oa .tp.r{border-left:12px solid var(--k);border-right:0;margin:-8px 0 0 -10px}.oa .tp.d{border-top:12px solid var(--k);border-bottom:0;margin:-10px 0 0 -8px}.oa .tp.u{border-bottom:12px solid var(--k);border-top:0;margin:-2px 0 0 -8px}"
+       ".oa .at{font-weight:600;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 0 5px #fff;white-space:nowrap;transform:translate(-50%,-36px)}.oa .at.bl{transform:translate(-50%,10px)}.oa .at.end{transform:translate(calc(-100% + 12px),-38px)}.oa .at.end.bl{transform:translate(calc(-100% + 12px),10px)}.oa .at.start{transform:translate(-8px,-38px)}.oa .at.start.bl{transform:translate(-8px,10px)}"
+       ".oa table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 0}.oa th,.oa td{text-align:left!important;vertical-align:top;padding:10px 14px 10px 0;border:0;border-bottom:1px solid #e6ebf1;background:none}.oa th{color:var(--m);font-weight:600}.oa .menu table{width:auto}.oa .menu td{padding-right:40px}.oa summary{cursor:pointer;color:#1f5f8b;padding:10px 0;width:fit-content}"
+       "@container (max-width:600px){.oa h1{font-size:33px}.oa .lead{font-size:18px}.oa section{margin-top:52px}.oa .map{height:290px}.oa .tabs{gap:0 16px}.oa .tabs span{width:100%;padding:8px 0 0}.oa .why{--a:0px;--c:0px}.oa .st{grid-template-columns:1fr auto;padding:9px 0}.oa .st b,.oa .v{position:relative;z-index:1}.oa .st b{grid-area:1/1;justify-self:start;background:#fff;padding-right:6px}"
+       ".oa .st small{display:inline;margin-left:8px}.oa .v{grid-area:1/2;padding-left:8px}.oa .tr{grid-area:2/1/3/3;margin-top:5px}.oa .side.dn{padding-right:10px}.oa .side.up{padding-left:10px}.oa .side h4{font-size:15px}.oa .duo>div{grid-template-columns:1fr;gap:4px}.oa .slope{grid-template-columns:1fr 44px 1fr;gap:0 8px}.oa .slope li{font-size:15px}.oa .zone{font-size:15px}.oa .menu td{padding-right:16px}.oa .dots i{width:25px;height:25px}}")

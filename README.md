@@ -16,6 +16,7 @@ These notebooks run on Google Colab, so there is nothing to install on your comp
 |---|---|
 | [Quick start](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/quickstart.ipynb) | Train a small model, explain one prediction, test the explanation and see the report |
 | [Lending decision](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb) | Why a loan was declined, whether the explanation holds up, and what would change the result |
+| [Four views of one decision](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/views.ipynb) | Choose a question, a method (SHAP, exact Shapley or LIME) and a plot, then share a page that needs no code to read |
 
 The files are in [`notebooks/`](https://github.com/novtialtd/openAssure-ai/tree/main/notebooks) if you use Jupyter.
 
@@ -60,6 +61,22 @@ explanation = shap_explain(SklearnAdapter(model), X, X.iloc[[100]], target=1)[0]
 print(narrative(explanation))
 ```
 
+To see one decision from four sides, with plots to choose from, use `explore`:
+
+```python
+from openassureai import explore
+
+case = explore(model, X, X.iloc[[100]], target=1, limit=0.5)
+case.why()              # What moved the score: SHAP, exact Shapley or LIME
+case.shaky_reasons()    # Does the main reason hold up when asked again?
+case.second_opinion()   # Does another method agree?
+case.tipping_points()   # What would flip the decision?
+case.report("report.html")
+```
+
+In a notebook, each view appears when it is the last line of a cell. See
+[Four views of one decision](https://github.com/novtialtd/openAssure-ai/blob/main/docs/views.md).
+
 For a full walk-through, from training a loan model to a finished report, see the
 [lending example](https://github.com/novtialtd/openAssure-ai/blob/main/docs/lending.md).
 
@@ -70,6 +87,7 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 | Area | What it does | Guide |
 |---|---|---|
 | Explain | Shapley, SHAP, LIME, interactions and global sensitivity | [Architecture](https://github.com/novtialtd/openAssure-ai/blob/main/docs/architecture.md) |
+| Four views | Why, Shaky Reasons, Second Opinion and Tipping Points for one decision, each with a choice of plots | [Four views](https://github.com/novtialtd/openAssure-ai/blob/main/docs/views.md) |
 | What-if | Alternative inputs that change the result, within limits you set | [Counterfactuals](https://github.com/novtialtd/openAssure-ai/blob/main/docs/optimization.md) |
 | More model types | Regression, forecasting, text, images and graphs | [Regression](https://github.com/novtialtd/openAssure-ai/blob/main/docs/regression_forecasting.md), [structured data](https://github.com/novtialtd/openAssure-ai/blob/main/docs/structured_modalities.md) |
 | Test | Faithfulness, stability, reproducibility and method benchmarks | [Assurance](https://github.com/novtialtd/openAssure-ai/blob/main/docs/assurance.md), [benchmarks](https://github.com/novtialtd/openAssure-ai/blob/main/docs/assurance_benchmarking.md) |
@@ -84,7 +102,7 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 | Table classifier, scikit-learn style (`predict_proba` or `decision_function`) | `SklearnAdapter` | Yes | Yes |
 | XGBoost, through `XGBClassifier` or `XGBRegressor` | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
 | LightGBM, through `LGBMClassifier` or `LGBMRegressor` (see known limits below) | `SklearnAdapter`, `RegressionAdapter` | Yes | Yes |
-| Table classifier in PyTorch | `TorchAdapter` | Yes | Yes |
+| Table classifier in PyTorch | `TorchAdapter`; `explore` for Integrated Gradients through Captum | Yes | Yes |
 | Table regression, scikit-learn style or PyTorch | `RegressionAdapter`, `TorchRegressionAdapter` | Yes | Yes |
 | Forecast built on past values | `ForecastAdapter` | Yes | No |
 | Text classifier | `explain_text`, `TorchTextAdapter` | Yes | No |
@@ -94,7 +112,7 @@ Other extras are `torch`, `studio`, `evidence` and `all`.
 | Graph model | `explain_graph`, `TorchGraphAdapter` | Yes | No |
 
 Tables can hold numbers, words and missing values, if your model accepts them. PyTorch
-table models take numbers only.
+table models take numbers only, unless you give `explore` or `TorchTableAdapter` an `encode` step.
 
 ## Known limits
 

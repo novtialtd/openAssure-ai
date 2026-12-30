@@ -1,0 +1,90 @@
+# Four views of one decision
+
+`explore` sets up one case. You then choose what to ask about it, which method works out the
+answer, and which plot shows it. To try it, run the
+[notebook on Google Colab](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/views.ipynb).
+
+```python
+from openassureai import explore
+
+case = explore(model, past_cases, applicant, target="missed", limit=0.30,
+               outcome="missed payments", noun="applicant", above="Declined", below="Approved")
+case.why()
+```
+
+`model` is a fitted classifier, `past_cases` a table to compare with, and `applicant` one row.
+`limit` is the chance at which the decision changes. The settings on the second line only change
+the wording.
+
+![The four views of one made-up loan application, in a report](images/views.png)
+
+## Choose a view, a method and a plot
+
+| View | Question | Plots |
+|---|---|---|
+| `case.why()` | What moved the score? | `steps`, `bars`, `tug` |
+| `case.shaky_reasons()` | Does the main reason stay the same when we ask again? | `dots`, `ranges` |
+| `case.second_opinion()` | Does another method give the same reasons? | `sides`, `agreement` |
+| `case.tipping_points()` | What would flip the decision? (counterfactuals) | `map`, `line`, `before_after`, `combined` |
+
+Each view has buttons for its plots, and `why` also has buttons for its methods. To choose in code,
+name them: `case.why(method="lime", plot="bars")`. The numbers behind any view are in `.data`, and
+`.export_html("view.html")` saves it.
+
+| Method | Name in code | Works with |
+|---|---|---|
+| SHAP | `shap` | Any table classifier. The usual choice. Needs the `shap` extra. |
+| Exact Shapley | `exact` | Up to 12 columns. Tries every combination, so nothing is estimated. |
+| LIME | `lime` | Cases with no missing numbers. Its fit is always shown, because its reasons can be rough. |
+| Integrated Gradients | `integrated_gradients` | PyTorch networks. Worked out by Captum. Needs the `torch` extra. |
+
+## Read the results
+
+**Why** starts from the average of the past cases and ends at this case. Each detail raises or lowers
+the chance by some percentage points. LIME's reasons do not add up to the score, so it has no `steps` plot.
+
+**Shaky Reasons** asks seven times: once as it is, three times with the numbers changed by about 5%, and
+three times with other past cases. It says *Steady* only if the main reason is the same every time. In
+our tests on public datasets, steady main reasons almost always stayed the same in further checks. Those
+tests used at least 800 past cases; with fewer, the groups of past cases overlap and the check is weaker.
+Steady does not mean the decision is fair or correct.
+
+**Second Opinion** compares two methods. Agreement is support, not proof: both could be misled by the same model.
+
+**Tipping Points** changes one number at a time, within the range seen in past cases. Name the details
+that can really change: `case.tipping_points("loan_amount", "debt_payments")`. It does not check whether a
+change is realistic. For rules about what may change, use
+[`optimize_counterfactuals`](optimization.md).
+
+## Share it
+
+```python
+case.report("report.html", change=("loan_amount", "debt_payments"))
+```
+
+This writes one page with no code on it. It needs no internet connection, and the plot buttons work in any
+current browser. It contains this case's values, so treat it like the data it came from.
+
+## PyTorch networks
+
+```bash
+python -m pip install "openassureai[torch,shap]"
+```
+
+```python
+case = explore(network, past_cases, applicant, target="missed", limit=0.30, encode=encode)
+```
+
+`encode` turns a table into the network's inputs, such as scaled numbers and a 0 or 1 for each word. It
+must treat each row on its own, using averages saved from training. Leave it out if the columns are the
+inputs. Use `output="probabilities"` if the network already returns probabilities; otherwise
+they are worked out from its raw scores. For more than two results, name them in order with `classes=`.
+
+Integrated Gradients needs each input to come from one column. If it cannot add up to the score, it
+says so instead of giving an answer.
+
+## Limits
+
+- Table classifiers only: not regression, text or images yet.
+- Exact Shapley is left out when it would take more than about 20 seconds. `method="exact"` waits for it.
+- Tipping Points changes numbers, not words.

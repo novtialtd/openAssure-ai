@@ -51,3 +51,8 @@ __all__ += ["MonitoringContract", "MonitoringWindow", "MonitoringPolicy", "Obser
             "MonitorStore", "LedgerHead", "ReviewResult", "IntegrityError"]
 from .monitoring_reports import monitoring_report_json, render_monitoring_html
 __all__ += ["monitoring_report_json", "render_monitoring_html"]
+from .case import Case, explore
+from .gradients import TorchTableAdapter, integrated_gradients
+from .shapley import exact_shapley
+from .views import View
+__all__ += ["Case", "explore", "TorchTableAdapter", "integrated_gradients", "exact_shapley", "View"]

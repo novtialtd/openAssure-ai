@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New: `explore` shows one decision from four sides. **Why** shows what moved the score. **Shaky Reasons** asks again to see whether the main reason holds up. **Second Opinion** compares two methods. **Tipping Points** finds what would flip the decision. Each has a choice of plots, and `case.report()` writes a page that needs no code to read. See `docs/views.md`.
+- New: Integrated Gradients for PyTorch table models, through Captum. `TorchTableAdapter` takes an `encode` step, so these models can start from tables with words and missing values.
+- New: `exact_shapley` gives exact reasons for up to 12 columns.
+- The `torch` and `all` extras now install Captum, which brings Matplotlib, and need PyTorch 2.3 or later. Before, it was 2.0.
+- Added a notebook for the four views.
+
 ## 2.0.0rc18
 
 - Explanations now compare a case with up to 200 past cases, picked at random from all the ones you give. Before, only the first 32 to 40 were used, without saying so. On sorted data that could skew every explanation. **Values will change if you pass more than 32 past cases.** This covers SHAP, the exact method, interactions, regression and `TabularBinding`.

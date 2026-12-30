@@ -31,7 +31,10 @@ def main(out):
         problems = [o.text for o in outputs if o.output_type == "stream" and o.name == "stderr"]
         assert not problems, f"{path.name}: {problems}"
         pages = [o.data["text/html"] for o in outputs if "text/html" in o.get("data", {})]
-        assert sum("OpenAssure AI Report" in page for page in pages) == 1, f"{path.name}: the report is not shown"
+        if path.name == "views.ipynb":
+            assert sum("class='oa'" in page for page in pages) == 5, f"{path.name}: a view is not shown"
+        else:
+            assert sum("OpenAssure AI Report" in page for page in pages) == 1, f"{path.name}: the report is not shown"
         print(f"PASS {path.name}")
 
 

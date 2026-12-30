@@ -1,0 +1,378 @@
+"""Explain one case once, then look at it from different angles."""
+from __future__ import annotations
+
+from importlib.util import find_spec
+from math import floor, log10
+
+import numpy as np
+import pandas as pd
+
+from . import views
+from .core import SklearnAdapter, frame, lime_explain, score, shap_explain
+from .gradients import TorchTableAdapter, captum_available, integrated_gradients
+from .shapley import MAX_EXACT_FEATURES, TooSlow, exact_shapley
+from .tables import MAX_BACKGROUND, align, category_columns, check_numbers, is_missing, pick_background
+
+METHODS = {"shap": "SHAP", "exact": "Exact Shapley", "lime": "LIME", "integrated_gradients": "Integrated Gradients"}
+VIEWS = ("why", "shaky_reasons", "second_opinion", "tipping_points")
+_SECONDS_FOR_EXACT = 20
+
+
+def explore(model, background, case, *, target, limit=None, encode=None, output="logits", classes=None, labels=None,
+            outcome=None, noun="case", above=None, below=None, name=None):
+    """Set up one case to explain. Returns a :class:`Case`.
+
+    ``model`` is a fitted classifier, a PyTorch network or an adapter. ``background`` holds past
+    cases; up to 200 are picked at random. ``case`` is one row. ``limit`` is the chance at which the
+    decision changes.
+
+    For a network, ``encode`` turns a table into its inputs, and ``output`` says whether it returns
+    ``"logits"`` or ``"probabilities"``.
+
+    The rest only changes wording: ``labels`` names columns, ``outcome`` says what the chance is of,
+    ``noun`` what a case is, ``above`` and ``below`` the decision on each side of the limit, and
+    ``name`` this case.
+    """
+    return Case(_adapter(model, frame(background), target, encode, output, classes), background, case, target=target,
+                limit=limit, labels=labels, outcome=outcome, noun=noun, above=above, below=below, name=name)
+
+
+def _adapter(model, background, target, encode, output, classes):
+    if not callable(getattr(model, "parameters", None)):
+        if encode is not None or classes is not None:
+            raise ValueError("encode and classes are for PyTorch networks")
+        if hasattr(model, "classes") and hasattr(model, "predict_proba"):
+            return model
+        if not (hasattr(model, "predict_proba") or hasattr(model, "decision_function")):
+            raise TypeError("explore needs a classifier that gives probabilities")
+        return SklearnAdapter(model)
+    adapter = TorchTableAdapter(model, classes, output=output, encode=encode)
+    if classes is None and isinstance(target, str):
+        if adapter.predict_proba(background.iloc[:1]).shape[1] != 2:
+            raise ValueError("Pass classes= to name the network's outputs in order")
+        adapter.classes = [f"not {target}", target]
+    return adapter
+
+
+def _nice(size):
+    """The next 1, 2 or 5 times a power of ten."""
+    power = 10. ** floor(log10(size))
+    return next(m * power for m in (1, 2, 5, 10) if m * power >= size * (1 - 1e-9))
+
+
+class Case:
+    """One case and its explanations. Each result is worked out once and then reused."""
+
+    def __init__(self, adapter, background, case, *, target, limit=None, labels=None, outcome=None, noun="case",
+                 above=None, below=None, name=None):
+        if isinstance(case, pd.Series):
+            case = case.to_dict()
+        if isinstance(case, dict):
+            case = pd.DataFrame([case])
+        background, case = frame(background), frame(case)
+        if len(case) != 1 or background.empty or set(case.columns) != set(background.columns):
+            raise ValueError("case must be one row with the same columns as the background")
+        if limit is not None and (isinstance(limit, bool) or not 0 < limit < 1):
+            raise ValueError("limit must be between 0 and 1")
+        unknown = set(labels or {}) - set(background.columns)
+        if unknown:
+            raise ValueError(f"labels names columns that are not in the data: {sorted(map(str, unknown))}")
+        self.background, self.row = (t.reset_index(drop=True) for t in
+                                     align(background, background, case[list(background.columns)]))
+        self.words = set(category_columns(self.background, self.row))
+        for table in (self.background, self.row):
+            check_numbers(table, self.words)
+        self.adapter, self.target, self.limit = adapter, target, limit
+        self.features = list(self.background.columns)
+        self.labels = {f: str((labels or {}).get(f) or views.pretty(f)) for f in self.features}
+        self.outcome, self.noun, self.name = str(outcome or target), str(noun), None if name is None else str(name)
+        self.above, self.below = str(above or "At or above the limit"), str(below or "Below the limit")
+        self.named_decision = above is not None
+        self.used = pick_background(self.background, MAX_BACKGROUND)
+        self.chance = float(score(adapter, self.row, target)[0])
+        self._found, self._skipped, self._repeats = {}, {}, {}
+
+    # Methods
+
+    @property
+    def is_network(self):
+        return isinstance(self.adapter, TorchTableAdapter)
+
+    @property
+    def method(self):
+        """The method used when none is named."""
+        if self.is_network and captum_available():
+            return "integrated_gradients"
+        if find_spec("shap"):
+            return "shap"
+        if len(self.features) <= MAX_EXACT_FEATURES:
+            return "exact"
+        raise ImportError('Explaining this many columns needs SHAP: pip install "openassureai[shap]"')
+
+    def _why_not(self, method):
+        if method not in METHODS:
+            raise ValueError(f"method must be one of {', '.join(METHODS)}")
+        if method == "integrated_gradients":
+            if not self.is_network:
+                return "Integrated Gradients needs a PyTorch network."
+            if not captum_available():
+                return 'Integrated Gradients needs Captum: pip install "openassureai[torch]"'
+        if method == "shap" and not find_spec("shap"):
+            return 'SHAP is not installed: pip install "openassureai[shap]"'
+        if method == "exact" and len(self.features) > MAX_EXACT_FEATURES:
+            return f"Exact Shapley takes up to {MAX_EXACT_FEATURES} details."
+        if method == "lime":
+            numbers = [f for f in self.features if f not in self.words]
+            if any(is_missing(self.row[f].iloc[0]) for f in numbers):
+                return f"LIME cannot explain a {self.noun} with missing numbers."
+            if len(self.used.dropna(subset=numbers)) < 10:
+                return "LIME needs at least 10 past cases with no missing numbers."
+        return None
+
+    def explanation(self, method=None, *, max_seconds=None):
+        """The :class:`Attribution` from one method."""
+        method = method or self.method
+        reason = self._why_not(method)
+        if reason:
+            raise ValueError(reason)
+        if method not in self._found:
+            self._found[method] = self._explain(method, self.used, self.row, max_seconds)
+        return self._found[method]
+
+    def _explain(self, method, background, row, max_seconds=None):
+        if method == "shap":
+            result = shap_explain(self.adapter, background, row, self.target)[0]
+        elif method == "exact":
+            result = exact_shapley(self.adapter, background, row, self.target, max_seconds=max_seconds)
+        elif method == "integrated_gradients":
+            result = integrated_gradients(self.adapter, background, row, self.target)
+        else:
+            whole = background.dropna(subset=[f for f in self.features if f not in self.words])
+            result = lime_explain(self.adapter, whole, row, self.target, num_samples=5000)
+            # LIME names columns by their text; use the real column names again.
+            result.values = {f: result.values.get(str(f), 0.) for f in self.features}
+            result.metadata["background_rows"] = len(whole)
+        return result
+
+    def _available(self):
+        """Every method that suits this model, the usual one first."""
+        found = []
+        for method in dict.fromkeys((self.method, "shap", "exact", "lime")):
+            if self._why_not(method) is None and method not in self._skipped:
+                try:
+                    self.explanation(method, max_seconds=_SECONDS_FOR_EXACT)
+                except TooSlow:
+                    self._skipped[method] = 'Exact Shapley was left out because it is slow for this model. ' \
+                                            'To wait for it, use method="exact".'
+                    continue
+                found.append(method)
+        return found
+
+    # Decisions and reasons
+
+    def _side(self, chance, average):
+        return 1 if chance >= (average if self.limit is None else self.limit) else -1
+
+    def _main(self, result):
+        """The detail that pushed most towards the decision that was made."""
+        side = self._side(result.prediction, result.baseline)
+        return max(self.features, key=lambda f: side * result.values[f])
+
+    @property
+    def decision(self):
+        if self.limit is None:
+            return None
+        return self.above if self.chance >= self.limit else self.below
+
+    @property
+    def main_reason(self):
+        return self._main(self.explanation())
+
+    def _ask_again(self, method):
+        """The explanation and six repeats: three with numbers changed about 5%, three with other past cases."""
+        if method not in self._repeats:
+            results = [self.explanation(method)]
+            numbers = [f for f in self.features if f not in self.words and not is_missing(self.row[f].iloc[0])]
+            for k in range(3):
+                rng, row = np.random.default_rng(1000 + k), self.row.copy()
+                for f in numbers:
+                    row[f] = row[f].astype(float) * (1 + rng.normal(0, .05))
+                results.append(self._explain(method, self.used, row))
+            rng, size = np.random.default_rng(2000), len(self.used)
+            others = np.setdiff1d(np.arange(len(self.background)), self.used.index)
+            self.separate_groups = len(others) >= 3 * size
+            order = rng.permutation(others) if self.separate_groups else None
+            for k in range(3):
+                rows = order[k * size:(k + 1) * size] if self.separate_groups else rng.integers(0, len(self.background), size)
+                group = self.background.iloc[np.sort(rows)].reset_index(drop=True)
+                results.append(self._explain(method, group, self.row))
+            self._repeats[method] = results
+        return self._repeats[method]
+
+    # Views
+
+    def why(self, plot=None, method=None):
+        """What moved the score. Plots: steps, bars, tug."""
+        methods = [method] if method else self._available()
+        for m in methods:
+            self.explanation(m)
+        return views.why(self, methods, plot, [] if method else list(self._skipped.values()))
+
+    def shaky_reasons(self, plot=None, method=None):
+        """Whether the main reason stays the same when asked again. Plots: dots, ranges."""
+        method = method or self.method
+        results = self._ask_again(method)
+        return views.shaky(self, method, results, [self._main(r) for r in results], plot)
+
+    def second_opinion(self, first=None, second=None, plot=None):
+        """Whether another method gives the same reasons. Plots: sides, agreement."""
+        first = first or self.method
+        if second is None:
+            order = ("shap", "exact", "lime") if first == "integrated_gradients" else ("lime", "shap", "exact")
+            second = next((m for m in order if m != first and self._why_not(m) is None), None)
+            if second is None:
+                raise ValueError("No second method suits this case")
+        if first == second:
+            raise ValueError("Choose two different methods")
+        return views.second(self, first, self.explanation(first), second, self.explanation(second), plot)
+
+    def tipping_points(self, *details, plot=None):
+        """Counterfactuals: which changes would flip the decision. Plots: map, line, before_after, combined.
+
+        Name the details that can really change. The first two are drawn on the map.
+        """
+        if self.limit is None:
+            raise ValueError("Tipping Points needs the limit: explore(..., limit=0.30)")
+        chosen = bool(details)
+        numbers = [f for f in self.features if f not in self.words and not is_missing(self.row[f].iloc[0])
+                   and self.background[f].nunique() > 1]
+        for f in details:
+            if f not in self.features:
+                raise ValueError(f"Unknown detail {f!r}")
+            if f not in numbers:
+                raise ValueError(f"Tipping Points needs numbers that vary; {f!r} cannot be used")
+        if len(set(details)) != len(details):
+            raise ValueError("Name each detail once")
+        if not details:
+            values = self.explanation().values
+            details = sorted(numbers, key=lambda f: -abs(values[f]))[:3]
+            if not details:
+                raise ValueError("Tipping Points needs at least one number that varies")
+        found = {f: self._flip(f) for f in details}
+        grid = self._grid(*details[:2], found) if len(details) > 1 else None
+        both = self._together(*details[:2], found) if len(details) > 1 else None
+        return views.tipping(self, list(details), found, self._line(details[0], found), grid, both, plot, chosen)
+
+    def _score(self, changes):
+        """Scores for copies of the case with some columns replaced."""
+        count = len(next(iter(changes.values())))
+        table = self.row.iloc[np.zeros(count, dtype=int)].reset_index(drop=True)
+        for name, values in changes.items():
+            whole = self.row[name].dtype.kind in "iu" and (np.asarray(values) == np.rint(values)).all()
+            table[name] = np.asarray(values, dtype=self.row[name].dtype if whole else float)
+        return score(self.adapter, table, self.target)
+
+    def _span(self, name):
+        """Current value, the range seen in past cases, and a step that reads well."""
+        now = float(self.row[name].iloc[0])
+        seen = self.background[name].dropna().to_numpy(dtype=float)
+        low, high = min(now, seen.min()), max(now, seen.max())
+        step = _nice((high - low) / 300)
+        whole = (seen == np.rint(seen)).all() and now == round(now)
+        return now, low, high, max(1., step) if whole else step
+
+    def _flip(self, name):
+        """The nearest value, within the range seen, at which the decision changes."""
+        now, low, high, step = self._span(name)
+        start, best = self.chance >= self.limit, None
+        for sign, end in ((1, high), (-1, low)):
+            count = int((abs(end - now) + 1e-9 * step) // step)
+            if not count:
+                continue
+            values = np.round(now + sign * step * np.arange(1, count + 1), 10)
+            flipped = (self._score({name: values}) >= self.limit) != start
+            if flipped.any():
+                first = int(flipped.argmax())
+                if best is None or abs(values[first] - now) < abs(best["value"] - now):
+                    best = {"value": float(values[first]), "stays": bool(flipped[first:].all())}
+        if best is not None:
+            # Steps can jump past the exact point, so look again more closely between the last two.
+            seen = self.background[name].dropna().to_numpy(dtype=float)
+            grain = next((g for g in (1000., 100., 10., 1.) if (np.append(seen, now) % g == 0).all()), 0.)
+            fine = max(step / 10, grain)
+            if fine < step:
+                side = np.sign(best["value"] - now)
+                values = np.round(best["value"] - side * fine * np.arange(int(round(step / fine)) - 1, 0, -1), 10)
+                flipped = (self._score({name: values}) >= self.limit) != start
+                if flipped.any():
+                    first = int(flipped.argmax())
+                    best = {"value": float(values[first]), "stays": best["stays"] and bool(flipped[first:].all())}
+            best["chance"] = float(self._score({name: [best["value"]]})[0])
+        return best
+
+    def _axis(self, name, found, points):
+        now = float(self.row[name].iloc[0])
+        seen = self.background[name].dropna().to_numpy(dtype=float)
+        marks = [now] + ([found[name]["value"]] if found[name] else [])
+        return np.linspace(min(np.quantile(seen, .01), *marks), max(np.quantile(seen, .99), *marks), points)
+
+    def _line(self, name, found):
+        x = np.unique(np.append(self._axis(name, found, 240), float(self.row[name].iloc[0])))
+        return x, self._score({name: x})
+
+    def _grid(self, across, up, found):
+        x, y = self._axis(across, found, 56), self._axis(up, found, 44)
+        a, b = np.meshgrid(x, y)
+        return x, y, self._score({across: a.ravel(), up: b.ravel()}).reshape(a.shape)
+
+    def _together(self, first, second, found):
+        """The smallest shared change to two details, as a part of what each would need alone."""
+        if found[first] is None or found[second] is None:
+            return None
+        parts, moved = np.arange(1, 20) / 20, []
+        for name in (first, second):
+            now, _, _, step = self._span(name)
+            full = found[name]["value"] - now
+            values = now + np.sign(full) * np.round(np.abs(parts * full) / step) * step
+            values = np.unique(np.round(values, 10))
+            part = (values - now) / full
+            keep = (part > 0) & (part < 1)
+            moved.append((values[keep], part[keep]))
+        if not len(moved[0][0]) or not len(moved[1][0]):
+            return None
+        a, b = np.meshgrid(moved[0][0], moved[1][0])
+        u, v = np.meshgrid(moved[0][1], moved[1][1])
+        chance = self._score({first: a.ravel(), second: b.ravel()})
+        good = np.flatnonzero((chance >= self.limit) != (self.chance >= self.limit))
+        if not len(good):
+            return None
+        best = min(good, key=lambda i: (max(u.flat[i], v.flat[i]), u.flat[i] + v.flat[i]))
+        return {first: float(a.flat[best]), second: float(b.flat[best]), "chance": float(chance[best])}
+
+    # Results to reuse or share
+
+    def data(self):
+        """The reasons as a table: value, contribution, and how often each was the main reason."""
+        result, repeats = self.explanation(), self._ask_again(self.method)
+        mains = [self._main(r) for r in repeats]
+        order = sorted(self.features, key=lambda f: -abs(result.values[f]))
+        return pd.DataFrame({"detail": order, "value": [self.row[f].iloc[0] for f in order],
+                             "contribution": [result.values[f] for f in order],
+                             "main_reason_in": [f"{mains.count(f)} of {len(mains)}" for f in order]})
+
+    def report(self, path, views=None, *, title=None, change=()):
+        """Write a page that needs no code to read. ``change`` names the details that can really change."""
+        wanted = [v for v in VIEWS if v != "tipping_points" or self.limit is not None] if views is None else list(views)
+        if not wanted or not set(wanted) <= set(VIEWS) or len(set(wanted)) != len(wanted):
+            raise ValueError(f"views must be chosen from {', '.join(VIEWS)}")
+        from . import views as pages
+        made = {v: self.tipping_points(*change) if v == "tipping_points" else
+                (self.why(method=self.method) if v == "why" else getattr(self, v)()) for v in wanted}
+        return pages.write_report(self, path, made, title)
+
+    def _repr_html_(self):
+        return views.card(self)
+
+    def __repr__(self):
+        limit = "" if self.limit is None else f", limit {self.limit:.0%}: {self.decision}"
+        return f"<Case: {self.chance:.1%} chance of {self.outcome}{limit}>"
