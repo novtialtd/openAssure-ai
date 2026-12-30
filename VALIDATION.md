@@ -1,15 +1,15 @@
 # Validation
 
-Results for `openassureai` 2.0.0rc17, measured on 28 December 2026.
+Results for `openassureai` 2.0.0rc18, measured on 29 and 30 December 2026.
 
 ## On GitHub Actions
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11, 3.12 and 3.13, all optional packages | 358 passed on each |
-| Windows, Python 3.12, all optional packages | 358 passed |
-| Ubuntu, Python 3.12, required packages only | 289 passed, 32 skipped |
-| Google Colab's versions, Python 3.13 | Both notebooks ran; 311 tests passed, 12 skipped |
+| Ubuntu, Python 3.11, 3.12 and 3.13, all optional packages | 367 passed on each |
+| Windows, Python 3.12, all optional packages | 367 passed |
+| Ubuntu, Python 3.12, required packages only | 296 passed, 34 skipped |
+| Google Colab's versions, Python 3.13 | Both notebooks ran; 320 tests passed, 12 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
 | Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
 | Studio in Chromium at 1440, 820 and 390 px | Passed |
@@ -21,10 +21,10 @@ Results for `openassureai` 2.0.0rc17, measured on 28 December 2026.
 
 | Check | Result |
 | --- | --- |
+| Full suite | 362 passed, 2 skipped |
 | Studio in Microsoft Edge: three widths, words and missing values, and large models | Passed |
 
-The full suite last ran on this computer for 2.0.0rc15 work, with 346 tests. The full suite for
-this version ran on GitHub, including on Windows.
+The Hugging Face and LightGBM test files were skipped on this computer. They ran on GitHub.
 
 ## Repeat the checks
 

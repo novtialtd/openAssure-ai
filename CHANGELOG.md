@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0rc18
 
 - Explanations now compare a case with up to 200 past cases, picked at random from all the ones you give. Before, only the first 32 to 40 were used, without saying so. On sorted data that could skew every explanation. **Values will change if you pass more than 32 past cases.** This covers SHAP, the exact method, interactions, regression and `TabularBinding`.
 - Results record how many past cases were used (`background_rows`) and given (`background_given`), and the HTML report says so.
