@@ -17,7 +17,7 @@ def _tokens(token_ids):
 def explain_text(predict, token_ids, *, target, reference_token_id, attention_mask=None,
                  labels=None, protected_positions=(), spans=None, mask_attention=False,
                  outputs=OutputSpec(), budget=ExplanationBudget()):
-    """Measure score deltas on replacing active tokens or non-overlapping spans.
+    """Hide one token or phrase at a time and measure how the score changes.
 
     predict(ids, attention_mask) must return (batch, outputs). Keep special
     tokens in protected_positions; padding is excluded automatically. The

@@ -59,3 +59,7 @@ dependency-audit.json
 *.db
 *.db-*
 wheels/
+# Built documentation
+site/
+docs/_build/
+docs/pythonapi/

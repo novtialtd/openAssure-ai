@@ -21,6 +21,7 @@ def _sections(explanations):
 
 
 def structured_report_json(explanations, *, title="Structured explainability report"):
+    """Text, image and graph explanations as JSON."""
     if not isinstance(title,str):
         raise TypeError("title must be a string")
     return json.dumps({"schema_version": "1.0", "title": title,
@@ -55,6 +56,7 @@ def _grid(values, *, signed):
 
 
 def render_structured_html(explanations, *, title="Structured explainability report"):
+    """Text, image and graph explanations as one HTML page."""
     if not isinstance(title,str):
         raise TypeError("title must be a string")
     sections = []

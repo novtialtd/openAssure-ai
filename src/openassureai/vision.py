@@ -22,7 +22,7 @@ def _image(image, layout):
 
 def explain_image(predict, image, *, target, patch_size=(16, 16), reference=0., layout="HWC",
                   outputs=OutputSpec(), budget=ExplanationBudget()):
-    """Replace each disjoint rectangular patch, retaining the original shape.
+    """Cover one patch at a time and measure how the score changes.
 
     predict(images) receives a batched image array in the declared layout and
     returns (batch, outputs). Reference is scalar or exact image-shaped input.
@@ -66,7 +66,7 @@ def explain_image(predict, image, *, target, patch_size=(16, 16), reference=0., 
 
 
 def image_heatmap(explanation, *, max_pixels=4_194_304):
-    """Expand patch deltas to a spatial map, without interpolation or rescaling."""
+    """Spread the patch effects over the pixels, ready to draw."""
     if explanation.modality != "image" or explanation.method != "patch_occlusion":
         raise ValueError("Expected image patch explanation")
     max_pixels = _integer(max_pixels, "max_pixels", 1, 16*1024**2)

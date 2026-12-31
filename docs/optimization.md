@@ -1,25 +1,38 @@
-# Multi-objective counterfactual search (Milestone 2)
+# Search for alternatives
 
-`optimize_counterfactuals` is an optional advanced API. Existing `search_counterfactual` remains unchanged.
+`case.tipping_points()` changes one or two numbers. `optimize_counterfactuals` searches across many details at once, within rules you set.
 
-```python
-from openassureai import DomainConstraints, optimize_counterfactuals
-constraints = DomainConstraints(bounds={"amount": (0, 100)}, costs={"amount": 2})
-result = optimize_counterfactuals(adapter, observation, target="risk", constraints=constraints,
-                                  direction="flip", threshold=0.5, n_alternatives=3,
-                                  max_attempts=2000, seed=42)
-print(result.to_dict())
+## Set the rules
+
+```{run}
+from openassureai import DomainConstraints, SklearnAdapter, optimize_counterfactuals
+
+rules = DomainConstraints(
+    bounds={"loan_amount": (1000, 30000), "other_debts": (0, 5000)},
+    categorical={"months_to_repay": [12, 24, 36, 48, 60]},
+    immutable={"monthly_income", "late_payments", "years_in_job"},
+    costs={"other_debts": 2},
+)
 ```
 
-- `direction="flip"` targets the opposite side of the original score relative to the threshold; `increase` and `decrease` are explicit alternatives.
-- Hard constraints: numeric ranges, integer fields, categorical domains, immutable fields, user validators, derived-feature recomputation.
-- Search: seeded, bounded random sparse edits plus local refinement around successful candidates.
-- Selection: weighted normalized edit cost, with greedy diversity preference; multiple valid alternatives are returned.
-- Verification: every accepted alternative passes domain validation and independent model scoring; invalid candidates are rejected.
-- Output: model scores, change counts, edit costs, diversity distances, rejected candidate counts and the random seed.
+- `bounds` sets the lowest and highest value.
+- `categorical` lists the values allowed.
+- `immutable` names what must not change.
+- `costs` makes a change count for more, so the search avoids it. It is your preference, not money.
+- `integer`, `derive` and `validators` cover whole numbers, columns worked out from others, and rules across columns.
 
-## Limits and interpretation
+## Search
 
-This is **not** a globally optimal solver. Greedy diversity selection is a heuristic and may return similar alternatives. Cost weights express user preferences, not measured monetary cost. The output is a model-conditional hypothetical, not a causal claim, recourse guarantee, or recommendation to alter historical records. The optimizer assumes numeric or categorical tabular inputs and classification probabilities. It is not designed for unrestricted or untrusted model execution. Provide externally enforced timeouts and worker isolation when serving arbitrary models. Protect sensitive records and avoid logging raw observations by default.
+```{run}
+found = optimize_counterfactuals(SklearnAdapter(model), new.iloc[[22]], "missed", rules,
+                                 direction="decrease", threshold=0.30, seed=42)
+pd.DataFrame([{**option.values, "chance": option.target_score} for option in found.alternatives]).round(2)
+```
 
-Run: `python examples/optimization.py` from the project root.
+`direction` can be `"flip"`, `"increase"` or `"decrease"`. Every alternative obeys the rules and was scored by the model.
+
+## Limits
+
+- It tries changes at random, so it may miss the best one. The same `seed` gives the same result.
+- It is for classifiers with tables.
+- An alternative is a result from the model, not advice or a promise of approval.

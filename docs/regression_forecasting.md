@@ -1,15 +1,35 @@
-# Regression and fixed-horizon forecasting (Milestone 5)
+# Regression and forecasts
 
-`RegressionAdapter` wraps fitted estimators with `predict`, returning native-valued outputs, not probabilities. `TorchRegressionAdapter` supports PyTorch modules returning numerical tensors. `ForecastAdapter` maps fixed output columns to explicit horizons such as `t+1` and `t+3`.
+These functions explain a model that predicts a number. The reasons are in the same unit as the prediction, and add up to it from the average.
 
-`explain_regression(adapter, background, observations, output=0)` computes **exact interventional Shapley values** with an empirical reference background. It returns one `RegressionAttribution` per observation. For each explanation, `baseline + sum(contributions) == prediction` within floating-point tolerance. The baseline is the mean model prediction over the reference rows. The method is descriptive of the model, not causal, and correlations in the data are not preserved when features are replaced independently.
+## Regression
 
-For computational safety, the default limit is 10 features, 200 background rows and 32 observations (configurable feature limit cannot exceed 12). Cost grows exponentially with feature count. This is not a general SHAP backend for high-dimensional sequences or unstructured inputs.
+Wrap the model with `RegressionAdapter`, or `TorchRegressionAdapter` for PyTorch.
 
-For models with more columns, `shap_regression(adapter, background, observations, output=0)` samples Shapley values for up to 100 columns and 100 rows. The same inputs always give the same result. Raise `max_evals` for steadier values. Both functions reduce a larger background to a random sample, the same one each time, and record `background_rows` and `background_given`.
+| Function | For | Values |
+|---|---|---|
+| `explain_regression` | Up to 10 columns, or 12 if you raise `max_features` | Exact |
+| `shap_regression` | Up to 100 columns. Needs the `shap` extra | Estimated. Raise `max_evals` for steadier ones |
 
-`make_lagged_supervised(series, lags, horizons, train_end)` creates lag features from historical values only. With a training cutoff, *all targets* must be strictly before that cutoff. The caller is responsible for chronological validation, feature availability at inference, handling seasonality and concept drift, and preventing leakage from exogenous features.
+Both compare with up to 200 past cases. [Supported Models](supported_models.md#regression) has an example.
 
-Existing classification `Attribution` and `ExplanationReport` objects intentionally remain probability-specific. Regression attributions use their own native-unit schema; a future report schema revision can unify them without silently presenting numeric forecasts as probabilities.
+## Forecasts
 
-Example: `python examples/regression_forecasting.py`. The example uses synthetic demand data, not a real forecasting benchmark.
+`make_lagged_supervised` turns a series into a table of past values. `ForecastAdapter` then explains one step ahead at a time. This one predicts 1 and 3 steps ahead:
+
+```{run}
+from sklearn.linear_model import LinearRegression
+from openassureai import ForecastAdapter, make_lagged_supervised
+
+days = np.arange(100)
+demand = 100 + 0.4 * days + 5 * np.sin(days / 5)
+table, future, _ = make_lagged_supervised(demand, lags=4, horizons=(1, 3), train_end=80)
+forecast = ForecastAdapter(LinearRegression().fit(table, future), horizons=(1, 3))
+
+reasons = forecast.explain_horizon(table.iloc[:16], table.iloc[[-1]], 3)[0]
+pd.DataFrame(reasons.values.items(), columns=["past value", "moved the forecast by"]).round(2)
+```
+
+With `train_end`, nothing after that point is used for training. Test a forecast on later data than it was trained on, and check that every column will be known when you make the forecast.
+
+The past values in a series move together, and this method changes them one by one. Read the reasons as a description of the model, not as causes.

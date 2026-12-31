@@ -20,18 +20,26 @@ _SECONDS_FOR_EXACT = 20
 
 def explore(model, background, case, *, target, limit=None, encode=None, output="logits", classes=None, labels=None,
             outcome=None, noun="case", above=None, below=None, name=None):
-    """Set up one case to explain. Returns a :class:`Case`.
+    """Set up one decision to explain.
 
-    ``model`` is a fitted classifier, a PyTorch network or an adapter. ``background`` holds past
-    cases; up to 200 are picked at random. ``case`` is one row. ``limit`` is the chance at which the
-    decision changes.
+    Args:
+        model: A fitted classifier, a PyTorch network or an adapter.
+        background: Past cases to compare with. Up to 200 are picked at random.
+        case: The one row to explain.
+        target: The answer whose chance is explained.
+        limit: The chance at which the decision changes.
+        encode: For a network, a function that turns a table into its inputs.
+        output: For a network, whether it returns ``"logits"`` or ``"probabilities"``.
+        classes: For a network, the names of its answers, in order.
+        labels: Names to show for the columns, such as ``{"debt": "Other debts"}``.
+        outcome: What the chance is of, such as ``"missed payments"``.
+        noun: What a case is, such as ``"applicant"``.
+        above: The decision at or above the limit, such as ``"Declined"``.
+        below: The decision below the limit, such as ``"Approved"``.
+        name: A name for this case, shown on the report.
 
-    For a network, ``encode`` turns a table into its inputs, and ``output`` says whether it returns
-    ``"logits"`` or ``"probabilities"``.
-
-    The rest only changes wording: ``labels`` names columns, ``outcome`` says what the chance is of,
-    ``noun`` what a case is, ``above`` and ``below`` the decision on each side of the limit, and
-    ``name`` this case.
+    Returns:
+        A :class:`Case`.
     """
     return Case(_adapter(model, frame(background), target, encode, output, classes), background, case, target=target,
                 limit=limit, labels=labels, outcome=outcome, noun=noun, above=above, below=below, name=name)
@@ -96,6 +104,7 @@ class Case:
 
     @property
     def is_network(self):
+        """Whether the model is a PyTorch network."""
         return isinstance(self.adapter, TorchTableAdapter)
 
     @property
@@ -180,12 +189,14 @@ class Case:
 
     @property
     def decision(self):
+        """The decision for this case, or ``None`` without a limit."""
         if self.limit is None:
             return None
         return self.above if self.chance >= self.limit else self.below
 
     @property
     def main_reason(self):
+        """The column that pushed most towards the decision."""
         return self._main(self.explanation())
 
     def _ask_again(self, method):
@@ -224,7 +235,15 @@ class Case:
     # Views
 
     def why(self, plot=None, method=None):
-        """What moved the score. Plots: steps, bars, tug. Name one to see only that plot."""
+        """What moved the score.
+
+        Args:
+            plot: ``"steps"``, ``"bars"`` or ``"tug"``. Name one to see only that plot.
+            method: ``"shap"``, ``"exact"``, ``"lime"`` or ``"integrated_gradients"``.
+
+        Returns:
+            A :class:`View`.
+        """
         methods = [method] if method else [self.method] if plot else self._available()
         for m in methods:
             self.explanation(m)
@@ -234,12 +253,29 @@ class Case:
         return views.why(self, methods, plot, notes)
 
     def shaky_reasons(self, plot=None, method=None):
-        """Whether the main reason stays the same when asked again. Plots: steps, dots, ranges."""
+        """Whether the main reason stays the same when asked again.
+
+        Args:
+            plot: ``"steps"``, ``"dots"`` or ``"ranges"``. Name one to see only that plot.
+            method: ``"shap"``, ``"exact"``, ``"lime"`` or ``"integrated_gradients"``.
+
+        Returns:
+            A :class:`View`. Its ``result`` is ``"steady"``, ``"shaky"`` or ``"too_close"``.
+        """
         method = method or self.method
         return views.shaky(self, method, *self._holds_up(method), plot)
 
     def second_opinion(self, first=None, second=None, plot=None):
-        """Whether another method gives the same reasons. Plots: sides, agreement."""
+        """Whether another method gives the same reasons.
+
+        Args:
+            first: The first method. The names are the same as in :meth:`why`.
+            second: The method to compare it with.
+            plot: ``"sides"`` or ``"agreement"``. Name one to see only that plot.
+
+        Returns:
+            A :class:`View`. Its ``agree`` is how many reasons, from the top, are in the same order.
+        """
         first = first or self.method
         if second is None:
             order = ("shap", "exact", "lime") if first == "integrated_gradients" else ("lime", "shap", "exact")
@@ -251,9 +287,14 @@ class Case:
         return views.second(self, first, self.explanation(first), second, self.explanation(second), plot)
 
     def tipping_points(self, *details, plot=None):
-        """Counterfactuals: which changes would flip the decision. Plots: map, line, before_after, combined.
+        """Counterfactuals: which changes would flip the decision.
 
-        Name the details that can really change. The first two are drawn on the map.
+        Args:
+            *details: The columns that can really change. The first two are drawn on the map.
+            plot: ``"map"``, ``"line"``, ``"before_after"`` or ``"combined"``. Name one to see only that plot.
+
+        Returns:
+            A :class:`View`.
         """
         if self.limit is None:
             raise ValueError("Tipping Points needs the limit: explore(..., limit=0.30)")
@@ -366,8 +407,11 @@ class Case:
     def check_claim(self, reason=None):
         """Whether you can say the decision was mainly because of one detail, and stand behind it.
 
-        ``reason`` is the column to check. Without it, the main reason is checked. The view's
-        ``verdict`` is ``"say"``, ``"care"``, ``"do_not_say"`` or ``"too_close"``.
+        Args:
+            reason: The column to check. Without it, the main reason is checked.
+
+        Returns:
+            A :class:`View`. Its ``verdict`` is ``"say"``, ``"care"``, ``"do_not_say"`` or ``"too_close"``.
         """
         if self.limit is None:
             raise ValueError("Checking a claim needs the limit: explore(..., limit=0.30)")
@@ -399,7 +443,17 @@ class Case:
                              "main_reason_in": [f"{mains.count(f)} of {len(mains)}" for f in order]})
 
     def report(self, path, views=None, *, title=None, change=()):
-        """Write a page that needs no code to read. ``change`` names the details that can really change."""
+        """Write a page that needs no code to read.
+
+        Args:
+            path: Where to save the page.
+            views: Which views to include, such as ``["why", "shaky_reasons"]``. Without it, all of them.
+            title: The title of the page.
+            change: The columns that can really change, for Tipping Points.
+
+        Returns:
+            The path of the page.
+        """
         wanted = [v for v in VIEWS if v != "tipping_points" or self.limit is not None] if views is None else list(views)
         if not wanted or not set(wanted) <= set(VIEWS) or len(set(wanted)) != len(wanted):
             raise ValueError(f"views must be chosen from {', '.join(VIEWS)}")

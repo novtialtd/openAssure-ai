@@ -52,7 +52,7 @@ def utc(value):
 
 @dataclass(frozen=True)
 class MonitoringContract:
-    """Stable alignment identity. Model version and cohort are selected separately.
+    """What must stay the same for explanations to be compared over time.
 
     Reference and context are hashed, not copied into telemetry. Keys must encode
     stable semantic component identities, not merely equal vector lengths.
@@ -93,6 +93,7 @@ class MonitoringContract:
 
     @classmethod
     def from_case(cls, case, *, model_id, explanation_version, config=AuditConfig()):
+        """Make a contract from one ranking case and the settings of its audit."""
         if not isinstance(case, RankingCase) or not isinstance(config, AuditConfig):
             raise TypeError("Expected RankingCase and AuditConfig")
         return cls(model_id, explanation_version, case.modality, case.method,
@@ -102,11 +103,14 @@ class MonitoringContract:
 
     @property
     def id(self):
+        """A fingerprint of everything the contract fixes."""
         return digest({"schema_version": 1, **asdict(self)})
 
 
 @dataclass(frozen=True)
 class ObservedMetric:
+    """One recorded measurement."""
+
     name: str
     value: float | None
     status: str
@@ -123,6 +127,8 @@ class ObservedMetric:
 
 @dataclass(frozen=True)
 class Observation:
+    """One recorded explanation, without the input values."""
+
     observation_id: str
     contract: MonitoringContract
     model_version: str
@@ -161,10 +167,12 @@ class Observation:
         object.__setattr__(self, "assurance", tuple(sorted(metrics, key=lambda m: m.name)))
 
     def to_dict(self):
+        """The observation as a dictionary."""
         return {"schema_version": 1, **asdict(self)}
 
     @classmethod
     def from_dict(cls, source):
+        """Rebuild an observation from its dictionary."""
         d = dict(source)
         if d.pop("schema_version", None) != 1:
             raise ValueError("Unsupported observation schema")
@@ -174,13 +182,14 @@ class Observation:
 
     @property
     def sha256(self):
+        """A fingerprint of the observation."""
         return digest(self.to_dict())
 
 
 def capture_observation(case: RankingCase, contract: MonitoringContract, *,
                         observation_id: str, model_version: str, cohort: str,
                         observed_at, audit: bool = True, config=AuditConfig()) -> Observation:
-    """Capture derived telemetry; if enabled, run RC7 interventions on this exact case.
+    """Capture derived telemetry; if enabled, run the audit on this exact case.
 
     No model, input record, reference contents, or callbacks are persisted.
     Caller-supplied model/feature identities and intervention correctness remain
@@ -207,6 +216,8 @@ def capture_observation(case: RankingCase, contract: MonitoringContract, *,
 
 @dataclass(frozen=True)
 class MonitoringWindow:
+    """One model version, one group and one period to compare. The end time is not included."""
+
     model_version: str
     cohort: str
     start: str
@@ -221,12 +232,15 @@ class MonitoringWindow:
             raise ValueError("Window must have positive duration")
 
     def contains(self, o: Observation):
+        """Whether an observation belongs to this window."""
         return (o.model_version == self.model_version and o.cohort == self.cohort
                 and self.start <= o.observed_at < self.end)
 
 
 @dataclass(frozen=True)
 class MonitoringPolicy:
+    """Your rules for a comparison, and the least evidence it needs."""
+
     policy_id: str
     rules: tuple[MetricRule, ...]
     min_samples: int = 30
@@ -321,7 +335,7 @@ def compare_windows(contract: MonitoringContract, baseline: MonitoringWindow,
                     current: MonitoringWindow, baseline_rows: Iterable[Observation],
                     current_rows: Iterable[Observation], *, top_k=3,
                     max_observations=10000) -> AssuranceReport:
-    """Compare empirical feature profiles and score CDFs; descriptive, not causal.
+    """Compare the explanations recorded in two periods.
 
     Every observation contributes equally, regardless of raw attribution scale.
     Zero-weight observations are counted, excluded from feature distributions.
@@ -414,7 +428,7 @@ def compare_windows(contract: MonitoringContract, baseline: MonitoringWindow,
 
 
 def evaluate_monitoring_policy(report: AssuranceReport, policy: MonitoringPolicy) -> dict:
-    """Apply user thresholds plus fail-closed sample and per-metric coverage gates."""
+    """Check a comparison against your own limits. Too little evidence blocks approval."""
     if not isinstance(report, AssuranceReport) or report.metadata.get("kind") != "monitoring_comparison":
         raise TypeError("Expected a monitoring comparison")
     if not isinstance(policy, MonitoringPolicy):

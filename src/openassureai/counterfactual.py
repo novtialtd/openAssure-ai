@@ -9,6 +9,8 @@ from .tables import align, is_missing, same
 
 @dataclass
 class DomainConstraints:
+    """Rules for a counterfactual search: allowed ranges and choices, columns that must not change, and costs."""
+
     bounds: dict = field(default_factory=dict)
     immutable: set = field(default_factory=set)
     categorical: dict = field(default_factory=dict)
@@ -18,6 +20,7 @@ class DomainConstraints:
     costs: dict = field(default_factory=dict)
 
     def validate(self, candidate, original):
+        """Whether a changed row obeys these rules."""
         for key in self.immutable:
             if not same(candidate[key], original[key]):
                 return False
@@ -46,6 +49,8 @@ def _shift(new, old):
 
 @dataclass
 class CounterfactualResult:
+    """The result of :func:`search_counterfactual`. ``alternative`` is ``None`` if nothing was found."""
+
     status: str
     original: dict
     alternative: dict | None
@@ -56,6 +61,7 @@ class CounterfactualResult:
 
 
 def search_counterfactual(adapter, observation, target, constraints, desired_above=0.5, max_attempts=2000, seed=42, mutable=None):
+    """Search for one change that moves the chance to ``desired_above`` or more, within the rules in ``constraints``."""
     x = frame(observation)
     if not 0 < desired_above < 1:
         raise ValueError("desired_above must be in (0, 1)")

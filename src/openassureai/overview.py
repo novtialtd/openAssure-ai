@@ -20,14 +20,28 @@ _SHUFFLES, _RESAMPLES, _MOST_SHUFFLED = 20, 100, 2000
 
 def explore_all(model, background, cases, *, target, limit=None, actual=None, max_cases=200, encode=None, output="logits",
                 classes=None, labels=None, outcome=None, noun="case", above=None, below=None, name=None):
-    """Set up many cases to explain together. Returns an :class:`Overview`.
+    """Set up many cases to explain together.
 
-    ``cases`` is a table of at least 20 rows. Up to ``max_cases`` of them are explained, picked at
-    random. ``actual`` holds what really happened to each case, in the same order; it is needed for
-    permutation importance, which uses up to 2,000 cases.
+    Args:
+        model: A fitted classifier, a PyTorch network or an adapter.
+        background: Past cases to compare with. Up to 200 are picked at random.
+        cases: The cases to explain, at least 20.
+        target: The answer whose chance is explained.
+        limit: The chance at which the decision changes. Main reasons need it.
+        actual: What really happened to each case, in the same order. Permutation importance needs it, and uses up to 2,000 cases.
+        max_cases: The most cases to explain. They are picked at random.
+        encode: For a network, a function that turns a table into its inputs.
+        output: For a network, whether it returns ``"logits"`` or ``"probabilities"``.
+        classes: For a network, the names of its answers, in order.
+        labels: Names to show for the columns.
+        outcome: What the chance is of, such as ``"missed payments"``.
+        noun: What a case is, such as ``"applicant"``.
+        above: The decision at or above the limit, such as ``"Declined"``.
+        below: The decision below the limit, such as ``"Approved"``.
+        name: What the model is, such as ``"loan model"``.
 
-    ``name`` says what the model is, such as ``"loan model"``. Everything else works as in
-    :func:`explore`.
+    Returns:
+        An :class:`Overview`.
     """
     return Overview(_adapter(model, frame(background), target, encode, output, classes), background, cases, target=target,
                     limit=limit, actual=actual, max_cases=max_cases, labels=labels, outcome=outcome, noun=noun,
@@ -138,8 +152,12 @@ class Overview:
     def relies_on(self, plot=None, method=None):
         """Which details matter most.
 
-        Plots: bars, every_case. ``method="permutation"`` shows permutation importance, which needs
-        ``explore_all(..., actual=...)``.
+        Args:
+            plot: ``"bars"`` or ``"every_case"``. Name one to see only that plot.
+            method: The method the overview uses, or ``"permutation"``, which needs ``explore_all(..., actual=...)``.
+
+        Returns:
+            A :class:`View`.
         """
         if method not in (None, self.method, "permutation"):
             raise ValueError(f'method must be "{self.method}" or "permutation" for this overview')
@@ -153,7 +171,11 @@ class Overview:
     def main_reasons(self, decision="above"):
         """The main reason for each case with one decision, and whether it holds up when asked again.
 
-        ``decision`` is ``"above"`` for cases at or above the limit, or ``"below"``.
+        Args:
+            decision: ``"above"`` for cases at or above the limit, or ``"below"``.
+
+        Returns:
+            A :class:`View`.
         """
         if self.limit is None:
             raise ValueError("Main reasons need the limit: explore_all(..., limit=0.30)")

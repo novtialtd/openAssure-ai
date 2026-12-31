@@ -23,6 +23,7 @@ class TorchTableAdapter(TorchAdapter):
         self.encode = encode
 
     def inputs(self, table):
+        """The network's inputs for a table."""
         table = frame(table)
         values = table if self.encode is None else self.encode(table)
         if hasattr(values, "detach"):
@@ -36,6 +37,7 @@ class TorchTableAdapter(TorchAdapter):
         return values
 
     def predict_proba(self, x):
+        """The chance of each answer, one row per case."""
         return super().predict_proba(self.inputs(x))
 
 
@@ -63,7 +65,7 @@ def _owners(adapter, bg, x):
 
 
 def integrated_gradients(adapter, background, observation, target, *, max_background=MAX_BACKGROUND):
-    """Average Integrated Gradients from past cases to one case, on the probability scale.
+    """Explain one case of a PyTorch network with Integrated Gradients. Needs the ``captum`` extra.
 
     The values add up to the score minus the average score of the past cases. The number
     of steps is doubled until they do so to within 0.001, or an error is raised.

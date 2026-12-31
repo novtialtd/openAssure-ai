@@ -1,6 +1,7 @@
 include README.md LICENSE LICENSE-LIME.txt CHANGELOG.md CONTRIBUTING.md SECURITY.md VALIDATION.md
 include .gitignore .gitattributes tests/release_inventory.json
-recursive-include docs *.md *.png
+recursive-include docs *.md *.rst *.png *.py *.css
+include .readthedocs.yaml
 recursive-include examples *.py
 recursive-include notebooks *.ipynb
 recursive-include tests *.py *.json *.pem

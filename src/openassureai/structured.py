@@ -18,7 +18,7 @@ def _integer(value, name, minimum, maximum):
 
 @dataclass(frozen=True)
 class OutputSpec:
-    """The caller declares the actual model output scale; no implicit softmax."""
+    """What a model's scores are: ``"probability"``, ``"logit"`` or ``"native"``. ``names`` labels them in order."""
     scale: str = "native"
     names: tuple[str | int, ...] | None = None
 
@@ -76,7 +76,7 @@ def _checked_scorer(outputs, target):
 
 @dataclass(frozen=True)
 class ExplanationBudget:
-    """Limits perturbation rows, batches and estimated input bytes (not model RAM)."""
+    """Limits on how many parts are changed, and how much is sent to the model at once."""
     max_components: int = 256
     batch_size: int = 16
     max_batch_bytes: int = 32 * 1024**2
@@ -96,6 +96,8 @@ class ExplanationBudget:
 
 @dataclass(frozen=True)
 class ComponentEffect:
+    """What happened to the score when one part of a text, image or graph was changed."""
+
     key: str
     label: str
     kind: str
@@ -110,6 +112,8 @@ class ComponentEffect:
 
 @dataclass(frozen=True)
 class StructuredExplanation:
+    """The effect of each part of one text, image or graph. The effects need not add up to the score."""
+
     modality: str
     method: str
     target: str | int
@@ -126,9 +130,11 @@ class StructuredExplanation:
             raise ValueError("Explanation requires unique components")
 
     def summary(self):
+        """The parts, the strongest effect first."""
         return sorted(self.components, key=lambda c: -abs(c.delta))
 
     def narrative(self, top_k=3):
+        """The strongest effects in words."""
         top_k = _integer(top_k, "top_k", 1, 4096)
         parts = []
         for c in self.summary()[:top_k]:
@@ -139,6 +145,7 @@ class StructuredExplanation:
                 + " Effects depend on the chosen intervention. They are not additive contributions or causal effects.")
 
     def to_dict(self):
+        """The explanation as a dictionary."""
         return {"schema_version": "1.0", **asdict(self), "components": [asdict(c) for c in self.components],
                 "effect_definition": "original_score_minus_perturbed_score", "additive": False,
                 "narrative": self.narrative()}
@@ -157,7 +164,7 @@ def _batches(items, size):
 
 
 def aggregate_structured(explanations, *, group_by: Callable[[ComponentEffect], str]):
-    """Cohort summary: mean within-sample sensitivity, then mean across samples.
+    """Average the effects over many texts, images or graphs, by a label you choose.
 
     Grouping must be supplied by the caller (e.g. a token type, spatial grid cell,
     or node role). Missing groups are excluded, not treated as zero.

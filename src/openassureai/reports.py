@@ -93,7 +93,7 @@ def _table(rows: list[dict], columns: list[str]) -> str:
 
 @dataclass(frozen=True)
 class ExplanationReport:
-    """A self-contained report, assembled from existing computed results.
+    """A report made by :func:`build_report`, to save as a page or as data.
 
     None means a section was not supplied; it is never presented as a successful check.
     """
@@ -127,6 +127,7 @@ class ExplanationReport:
         _plain(self.to_dict())
 
     def to_dict(self) -> dict[str, Any]:
+        """The report as a dictionary."""
         return _plain({
             "schema_version": SCHEMA_VERSION,
             "report_id": self.report_id,
@@ -149,6 +150,7 @@ class ExplanationReport:
                             "Quality metrics are diagnostics, not a universal probability of correctness."]})
 
     def export_json(self, path: str | Path) -> Path:
+        """Save the report as JSON. Returns the path."""
         dest = Path(path)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(_json(self.to_dict()) + "\n", encoding="utf-8")
@@ -160,6 +162,7 @@ class ExplanationReport:
                 'style="width:100%;height:720px;border:1px solid #dce4ed;border-radius:8px"></iframe>')
 
     def to_html(self) -> str:
+        """The report as one HTML page."""
         data = self.to_dict()
         title = escape(self.model_name)
         cards = [f"<section class='card'><h2>Prediction</h2><p class='hero'>{self.prediction:.1%}</p><p>Target: {escape(self.target)} · probability scale</p></section>"]
@@ -203,6 +206,7 @@ class ExplanationReport:
 </style></head><body><header><h1>OpenAssure AI · Explanation Report</h1><p class='muted'>""" + title + " · " + escape(self.report_id) + " · " + escape(self.created_at) + "</p></header><main class='grid'>" + "".join(cards) + "</main><footer>Offline static report · No external scripts or network resources · OpenAssure AI</footer></body></html>"
 
     def export_html(self, path: str | Path) -> Path:
+        """Save the report as one HTML page. Returns the path."""
         dest = Path(path)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(self.to_html(), encoding="utf-8")
@@ -226,6 +230,7 @@ def build_report(*, report_id: str, model_name: str, target: Any, prediction: fl
                  communities: list[list[str]] | None = None, narrative: str | None = None,
                  interpretation: Interpretation | None = None,
                  context: dict | None = None, created_at: str | None = None) -> ExplanationReport:
+    """Put results you already have into one :class:`ExplanationReport`. Nothing is calculated again."""
     kwargs = {} if created_at is None else {"created_at": created_at}
     return ExplanationReport(report_id=report_id, model_name=model_name, target=str(target),
                              prediction=float(prediction), attribution=attribution,

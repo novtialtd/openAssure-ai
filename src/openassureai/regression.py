@@ -40,7 +40,7 @@ def _table(data: Any) -> pd.DataFrame:
 
 
 class RegressionAdapter:
-    """Wrap a fitted sklearn-like regressor; output is (samples, outputs)."""
+    """Wraps a fitted model whose ``predict`` returns numbers, such as a scikit-learn regressor."""
     def __init__(self, model, output_names=None):
         if not callable(getattr(model, 'predict', None)):
             raise TypeError('Model must implement predict')
@@ -50,6 +50,7 @@ class RegressionAdapter:
             raise ValueError('Output names must be unique and nonempty')
 
     def predict_values(self, x):
+        """The predicted numbers, one row per case."""
         data = _table(x)
         out = np.asarray(self.model.predict(data), dtype=float)
         if out.ndim == 1:
@@ -62,7 +63,7 @@ class RegressionAdapter:
 
 
 class TorchRegressionAdapter:
-    """Inference-only adapter for PyTorch regression models."""
+    """Wraps a PyTorch model that predicts numbers."""
     def __init__(self, model, output_names=None, device='cpu'):
         self.model = model
         self.output_names = tuple(output_names) if output_names is not None else None
@@ -71,6 +72,7 @@ class TorchRegressionAdapter:
         self.device = device
 
     def predict_values(self, x):
+        """The predicted numbers, one row per case."""
         import torch
         data = _numeric(x)
         modes = [(module,module.training) for module in self.model.modules()]
@@ -106,6 +108,7 @@ def _output_index(adapter, output):
 
 
 def predict_value(adapter, x, output=0):
+    """The predicted number for each row, for one output of the model."""
     values = np.asarray(adapter.predict_values(x), dtype=float)
     index = _output_index(adapter, output)
     if values.ndim != 2 or index >= values.shape[1] or values.shape[0] != len(x) or not np.isfinite(values).all():
@@ -115,6 +118,8 @@ def predict_value(adapter, x, output=0):
 
 @dataclass(frozen=True)
 class RegressionAttribution:
+    """What each column did to one predicted number, in the model's own units."""
+
     method: str
     output: str | int
     values: dict[str, float]
@@ -124,20 +129,23 @@ class RegressionAttribution:
 
     @property
     def residual(self):
+        """How far the contributions are from adding up to the prediction."""
         return self.prediction - self.baseline - math.fsum(self.values.values())
 
     def summary(self):
+        """The contributions as a list, the strongest first."""
         from .core import Attribution
         return Attribution(self.method, self.output, self.values, self.prediction, self.baseline).summary()
 
     def to_dict(self):
+        """The attribution as a dictionary."""
         return {'method': self.method, 'output': self.output, 'prediction': self.prediction,
                 'baseline': self.baseline, 'values': self.values, 'additivity_residual': self.residual,
                 'output_scale': 'native', 'metadata': self.metadata, 'summary': self.summary()}
 
 
 def shap_regression(adapter, background, observations, output=0, *, max_background=MAX_BACKGROUND, max_evals=None):
-    """Sampled Shapley contributions in native units, for up to 100 columns and 100 rows.
+    """Explain predicted numbers with SHAP, for up to 100 columns and 100 rows.
 
     Use this when a model has too many columns for ``explain_regression``. The same
     inputs always give the same result. Raise ``max_evals`` for steadier values.
@@ -160,7 +168,7 @@ def shap_regression(adapter, background, observations, output=0, *, max_backgrou
 
 
 def explain_regression(adapter, background, observations, output=0, *, max_features=10, max_background=MAX_BACKGROUND):
-    """Exact interventional Shapley contributions using empirical background rows.
+    """Explain predicted numbers exactly, for up to 10 columns, or 12 with ``max_features``.
 
     Cost: O(background_rows * observations * 2**features * features).
     Uses every background row up to max_background (at most 200). A larger background
@@ -208,7 +216,7 @@ def explain_regression(adapter, background, observations, output=0, *, max_featu
 
 
 class ForecastAdapter(RegressionAdapter):
-    """Fixed-horizon forecasts from *already constructed, historical-only* feature rows.
+    """Wraps a model that predicts one or more steps ahead from past values.
 
     The caller owns temporal feature generation and split integrity. This adapter
     validates horizon naming, not the provenance of historical observations.
@@ -221,13 +229,14 @@ class ForecastAdapter(RegressionAdapter):
         super().__init__(model, tuple(f't+{h}' for h in horizons))
 
     def explain_horizon(self, background, observations, horizon, **kwargs):
+        """Explain the forecast ``horizon`` steps ahead. Other options go to :func:`explain_regression`."""
         if horizon not in self.horizons:
             raise ValueError('Horizon not configured')
         return explain_regression(self, background, observations, f't+{horizon}', **kwargs)
 
 
 def make_lagged_supervised(series, *, lags: int, horizons=(1,), train_end=None):
-    """Build leak-free supervised rows; optionally restrict targets to training cutoff.
+    """Turn a series into a table of past values and the later values to predict.
 
     At origin t, features use y[t], y[t-1]... and targets use y[t+h].
     If train_end is set, every target index must be < train_end.

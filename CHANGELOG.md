@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New: a documentation site, in `docs`. Every example on it runs when the site is built, so the results shown are real. Its Python API pages describe every public function and class. It is not online yet.
+- Changed: every public function and class has a description in plain words, also shown by `help()`. The main ones list each option.
+- Changed: the older guides are shorter. The architecture page is gone; what was still current in it is in the other guides.
+
 ## 2.0.0rc21
 
 - Changed: naming a plot, as in `case.why(plot="bars")`, now shows only that plot. Before, it opened that plot but still showed buttons for the others. Name no plot to get the buttons.

@@ -43,7 +43,7 @@ def _all_valid(_):
 
 @dataclass(frozen=True)
 class RankingCase:
-    """An aligned ranking and callback returning the target score for removed keys.
+    """An order of parts, with a way to score the model when parts are removed. Used by :func:`audit_ranking`.
 
     Callback must apply all requested interventions to a fresh original input.
     It is invoked with a frozenset, including the empty set. This contract also
@@ -107,6 +107,8 @@ class RankingCase:
 
 @dataclass(frozen=True)
 class AuditConfig:
+    """Settings for :func:`audit_ranking`: how much to remove, how many random orders to compare, and the limits."""
+
     fractions: tuple[float,...] = (.1,.25,.5,.75,1.)
     random_trials: int = 8
     seed: int = 42
@@ -172,7 +174,7 @@ def _close(a,b,config):
 
 
 def audit_ranking(case: RankingCase, *, config=AuditConfig()) -> AssuranceReport:
-    """Replay and evaluate ranked removal/restoration against random orders.
+    """Test whether the parts ranked first matter more to the model than random ones.
 
     Each intervention is a fresh joint perturbation (not summed singleton
     effects). Use identical component-count checkpoints for all orders.
@@ -315,7 +317,7 @@ def _cosine(a,b):
 
 def compare_rankings(original: RankingCase, variants: Iterable[RankingCase], *, top_k=3,
                      max_prediction_shift=0.05, mode="perturbation", atol=1e-6, rtol=1e-6) -> AssuranceReport:
-    """Compare caller-generated aligned reruns/perturbations, without inventing inputs.
+    """Compare repeated or slightly changed runs of one method.
 
     Stability is conditional on chosen prediction-shift tolerance; all shifts
     and excluded samples are reported. Repeat mode evaluates all runs.
@@ -368,7 +370,7 @@ def compare_rankings(original: RankingCase, variants: Iterable[RankingCase], *, 
 
 
 def evaluate_support(case: RankingCase, relevant: Iterable[str], *, top_k: int) -> AssuranceReport:
-    """Tie-aware precision/recall for a caller-supplied known support set."""
+    """Compare the top parts with parts you already know matter."""
     if not isinstance(case,RankingCase): raise TypeError("Expected RankingCase")
     k=_integer(top_k,"top_k",1,len(case.weights))
     truth=set(relevant)
@@ -385,6 +387,8 @@ def evaluate_support(case: RankingCase, relevant: Iterable[str], *, top_k: int) 
 
 @dataclass(frozen=True)
 class MetricRule:
+    """One rule for a measurement, such as at least 0.8. ``operator`` is ``">="`` or ``"<="``."""
+
     metric: str
     operator: str
     threshold: float
@@ -396,7 +400,7 @@ class MetricRule:
 
 
 def evaluate_rules(report: AssuranceReport, rules: Iterable[MetricRule]) -> dict:
-    """Explicit application policy; missing required evidence blocks approval."""
+    """Check a report against your own limits. A missing measurement blocks approval."""
     if not isinstance(report,AssuranceReport): raise TypeError("Expected AssuranceReport")
     results=[]
     for rule in rules:
@@ -417,7 +421,7 @@ def evaluate_rules(report: AssuranceReport, rules: Iterable[MetricRule]) -> dict
 
 
 def compare_methods(left: RankingCase,right: RankingCase,*,top_k=3) -> AssuranceReport:
-    """Compare aligned rank order across methods, without equating weight units."""
+    """Compare the order two methods put the same parts in."""
     if not isinstance(left,RankingCase) or not isinstance(right,RankingCase):
         raise TypeError("Expected RankingCase objects")
     if left.method==right.method:

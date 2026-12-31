@@ -31,11 +31,13 @@ _SCHEMA = (
 
 
 class IntegrityError(RuntimeError):
-    """Ledger integrity or externally anchored head verification failed."""
+    """Raised when the records were changed or do not match the head you kept."""
 
 
 @dataclass(frozen=True)
 class LedgerHead:
+    """The position and fingerprint of the newest record. Keep a copy elsewhere to detect changes later."""
+
     sequence: int
     sha256: str
 
@@ -48,6 +50,8 @@ class LedgerHead:
 
 @dataclass(frozen=True)
 class ReviewResult:
+    """A recorded comparison, with the decision and the evidence it used."""
+
     event_id: str
     report: dict
     decision: dict
@@ -55,6 +59,7 @@ class ReviewResult:
     event_head: LedgerHead
 
     def to_dict(self):
+        """The review as a dictionary."""
         return asdict(self)
 
 
@@ -71,7 +76,7 @@ def _clock():
 
 
 class MonitorStore:
-    """File-backed single-host ledger. Separate connections, atomic writes, WAL.
+    """Keeps recorded explanations and reviews in one SQLite file on this computer.
 
     Checksums detect edits relative to a trusted external head, but are not
     signatures or protection from an administrator who can rewrite the file.
@@ -114,6 +119,7 @@ class MonitorStore:
         return LedgerHead(row[0], row[1]) if row else LedgerHead(0, _GENESIS)
 
     def head(self):
+        """The newest record's position and fingerprint."""
         with self._connection() as db:
             return self._head(db)
 
@@ -161,6 +167,7 @@ class MonitorStore:
         return previous
 
     def verify_integrity(self, *, expected_head=None):
+        """Check that no record was changed. ``expected_head`` is a copy of :meth:`head` you kept elsewhere."""
         if expected_head is not None and not isinstance(expected_head, LedgerHead):
             raise TypeError("Expected LedgerHead anchor")
         with self._connection() as db:
@@ -191,6 +198,7 @@ class MonitorStore:
         return LedgerHead(seq, event_hash)
 
     def record(self, observation: Observation):
+        """Save one observation. Saving the same one again changes nothing."""
         if not isinstance(observation, Observation):
             raise TypeError("Expected Observation")
         with self._connection() as db:
@@ -221,6 +229,7 @@ class MonitorStore:
         return result
 
     def query(self, contract, window, *, max_observations=10000):
+        """The observations in one window."""
         with self._connection() as db:
             db.execute("BEGIN")
             result = self._query(db, contract, window, max_observations)
@@ -228,6 +237,7 @@ class MonitorStore:
             return result
 
     def compare(self, contract, baseline, current, *, top_k=3, max_observations=10000):
+        """Compare two windows without recording a decision."""
         with self._connection() as db:
             db.execute("BEGIN")
             a = self._query(db, contract, baseline, max_observations)
@@ -240,7 +250,7 @@ class MonitorStore:
 
     def review(self, review_id, contract, baseline, current, policy: MonitoringPolicy, *,
                top_k=3, max_observations=10000, expected_head=None):
-        """Verify the chain, compare, evaluate and append one atomic review.
+        """Compare two windows, apply the policy and record the decision.
 
         Retrying the same review ID and request returns the original review,
         not a recomputation using later records. Use a new ID for updated evidence.

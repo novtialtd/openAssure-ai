@@ -7,6 +7,7 @@ from .monitor_store import ReviewResult
 
 
 def monitoring_report_json(reviews: Iterable[ReviewResult], *, indent=2):
+    """Monitoring reviews as JSON."""
     items = list(reviews)
     if not 1 <= len(items) <= 100 or any(not isinstance(r, ReviewResult) for r in items):
         raise ValueError("Provide 1 to 100 monitoring review results")
@@ -21,7 +22,7 @@ def _fmt(v):
 
 
 def render_monitoring_html(reviews: Iterable[ReviewResult], *, title="Explanation monitoring"):
-    """Render recorded reviews, not an independent verification of their claims."""
+    """Monitoring reviews as one HTML page."""
     source = json.loads(monitoring_report_json(reviews))
     def cells(*values):
         return "<tr>" + "".join("<td>" + escape(_fmt(v)) + "</td>" for v in values) + "</tr>"

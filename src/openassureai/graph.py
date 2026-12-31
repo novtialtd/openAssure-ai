@@ -35,7 +35,7 @@ def _node_array(value):
 def explain_graph(predict, graph, *, target, outputs=OutputSpec(), target_node=None,
                   node_attribute=None, node_reference=0., nodes=None, edges=None,
                   explain_edges=True, budget=ExplanationBudget()):
-    """Graph-level predict(graph) or node-level predict(graph, target_node).
+    """Replace one node's values, or remove one link, at a time and measure how the score changes.
 
     Each call returns shape (1, outputs). Nodes remain present; their selected
     attribute is replaced. Edge perturbation deletes exactly one edge.

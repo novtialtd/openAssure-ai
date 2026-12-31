@@ -7,6 +7,7 @@ from .tables import MAX_BACKGROUND, pick_background
 
 
 def unique_pairs(matrix, features, symmetric=True, threshold=0.0):
+    """List each pair in an interaction matrix once, with its strength."""
     if len(set(features))!=len(features):
         raise ValueError("Duplicate interaction labels")
     if isinstance(threshold,(bool,np.bool_)) or not np.isfinite(threshold) or threshold<0:
@@ -18,6 +19,7 @@ def unique_pairs(matrix, features, symmetric=True, threshold=0.0):
 
 
 def interaction_graph(pairs, features=(), seed=42):
+    """Build a graph from interaction pairs. Returns the graph and its groups of related columns."""
     graph = nx.Graph()
     graph.add_nodes_from(features)
     for p in pairs:
@@ -32,7 +34,7 @@ def interaction_graph(pairs, features=(), seed=42):
 
 
 def pairwise_permutation_interactions(adapter, background, observation, target, reference=None):
-    """Second-order finite differences of target probability relative to reference.
+    """How much more two columns move the chance together than apart, compared with one reference row.
 
     Not SHAP interaction values; the decomposition is explicitly a reference-based
     finite difference and depends on the chosen reference row.
@@ -63,7 +65,7 @@ def pairwise_permutation_interactions(adapter, background, observation, target, 
 
 
 def shap_interactions(adapter, background, observation, target, max_features=10, max_background=MAX_BACKGROUND):
-    """Exact probability-scale Shapley interaction matrix for a single row.
+    """How each pair of columns worked together in one prediction, worked out exactly.
 
     Uses SHAP's exact permutation game and pairwise interaction index.
     The matrix is symmetric: each off-diagonal stores half the pair effect.

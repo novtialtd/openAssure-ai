@@ -1,13 +1,26 @@
-# Domain interpretation plugins
+# Use your own wording
 
-Domain plugins annotate existing numerical explanations without changing attribution values or model predictions. Built-in examples are **fraud** and **insurance**, and developers may supply their own `ConfigurableDomain`. The registry is opt-in: there is no implicit plugin import or execution.
+A domain describes your columns, so that a report uses names people know. It never changes the numbers.
 
-```python
-from openassureai import Attribution, insurance_domain, interpret, build_report
-a = Attribution('shap', 'high', {'mileage': .25, 'claims': .05}, .8, baseline=.5)
-i = interpret(a, insurance_domain(), audience='analyst', model_version='v1')
-report = build_report(report_id='sample', model_name='example', target='high', prediction=.8, attribution=a, interpretation=i)
-report.export_html('report.html')
+```{run}
+:quiet:
+from openassureai import (ConfigurableDomain, FeatureSemantics, SklearnAdapter, build_report, interpret,
+                          shap_explain)
+
+lending = ConfigurableDomain(
+    "lending",
+    {"other_debts": FeatureSemantics("Monthly payments on other debts", unit="USD"),
+     "late_payments": FeatureSemantics("Late payments in the last two years")},
+    target_labels={"missed": "missed payments"},
+    cautions=("Made-up applicants.",),
+)
+reasons = shap_explain(SklearnAdapter(model), past, new.iloc[[22]], "missed")[0]
+report = build_report(report_id="case-22", model_name="Loan model", target="missed",
+                      prediction=reasons.prediction, attribution=reasons,
+                      interpretation=interpret(reasons, lending))
+report.export_html("report.html")
 ```
 
-Audiences: `analyst`, `developer`, `customer`, `auditor`. These are labels for future presentation customization; the current version does not generate substantially different prose by audience. Plugin descriptions are user-provided context, not verified evidence. No LLM calls are made. Feature names must match actual attribution keys. Domain warnings do not replace human review or legal/compliance assessment.
+`fraud_domain()` and `insurance_domain()` are ready-made. The names must match your columns.
+
+For the plots, you only need `labels`, as in `explore(..., labels={"other_debts": "Other debts"})`.

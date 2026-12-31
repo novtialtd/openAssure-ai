@@ -18,7 +18,7 @@ class TooSlow(RuntimeError):
 
 
 def exact_shapley(adapter, background, observation, target, *, max_background=MAX_BACKGROUND, max_seconds=None):
-    """Exact interventional Shapley values on the probability scale, for up to 12 columns.
+    """Explain one row by trying every combination of columns, for up to 12 columns.
 
     Every combination of details is scored, so nothing is sampled. The model is called
     with ``rows * 2**columns`` rows in total. With ``max_seconds``, raises ``TooSlow``

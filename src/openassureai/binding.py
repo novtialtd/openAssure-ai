@@ -16,7 +16,7 @@ from .tables import MAX_BACKGROUND, category_columns, check_numbers, is_missing,
 from .reports import _plain
 
 class TabularBinding:
-    """Bounded tabular classifier or regressor (including Torch adapters).
+    """A table model registered for Studio, with its past cases and targets.
 
     Columns are numbers or words. A word column accepts the words found in the
     background, plus any listed in ``categories={"job": [...]}``. A column accepts
@@ -171,6 +171,7 @@ class TabularBinding:
             raise ValueError("Target not registered")
 
     def describe(self):
+        """What this model accepts, as a dictionary."""
         return {"model_id": self.model_id,"version": self.version,"task": self.task,
                 "features": list(self.features),"targets": list(self.targets),"methods": list(self.methods),
                 "counterfactuals": self.constraints is not None and self.task == "classification",
@@ -205,6 +206,7 @@ class TabularBinding:
         return a, case, contract, matrix
 
     def explain(self, values, target, method, *, audit=False, report_id):
+        """Explain one case, as a dictionary."""
         row = self._frame(values)
         with self.lock:
             a, case, contract, matrix = self._explain(row,target,method)
@@ -235,6 +237,7 @@ class TabularBinding:
             return _plain(result)
 
     def observe(self, values, target, method, *, observation_id, cohort, observed_at, audit=True):
+        """Explain one case as an :class:`Observation` to record."""
         row = self._frame(values)
         with self.lock:
             _, case, contract, _ = self._explain(row,target,method)
@@ -243,6 +246,7 @@ class TabularBinding:
                 audit=audit,config=self.audit_config)
 
     def global_(self, rows, target, repeats=3):
+        """Rank the columns over many cases."""
         self._target(target)
         if self.task != "classification" or not 2 <= len(rows) <= 200:
             raise ValueError("Global classifier importance requires 2–200 rows")
@@ -255,6 +259,7 @@ class TabularBinding:
                 "limitations":["Prediction sensitivity; not a causal or accuracy measure."]}
 
     def counterfactual(self, values, target, threshold, direction, max_attempts=300, n_alternatives=3):
+        """Search for alternatives within the model's ``constraints``."""
         self._target(target)
         if self.task != "classification" or self.constraints is None:
             raise ValueError("Counterfactuals unavailable for this model")

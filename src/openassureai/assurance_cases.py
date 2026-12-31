@@ -52,7 +52,7 @@ def _callable(predict):
 
 def text_ranking_case(explanation, predict, token_ids, *, attention_mask=None, outputs=None,
                       budget=ExplanationBudget()):
-    """Reconstruct the exact recorded token/span interventions; no tokenizer downloads."""
+    """Prepare a text explanation for :func:`audit_ranking`."""
     components=_validate(explanation,"text","token_occlusion")
     _callable(predict)
     ids=_tokens(token_ids)
@@ -121,7 +121,7 @@ def _image_setup(image,layout,patch_size,reference,budget):
 
 
 def image_ranking_case(explanation,predict,image,*,reference=None,outputs=None,budget=ExplanationBudget()):
-    """Use recorded patch geometry and verify the exact reference image hash."""
+    """Prepare an image explanation for :func:`audit_ranking`. The reference must be the same one."""
     components=_validate(explanation,"image","patch_occlusion")
     _callable(predict)
     if reference is None:
@@ -141,7 +141,7 @@ def image_ranking_case(explanation,predict,image,*,reference=None,outputs=None,b
 
 def gradcam_ranking_case(explanation,predict,image,*,patch_size=(16,16),reference=0.,
                          layout="HWC",outputs=None,budget=ExplanationBudget()):
-    """Evaluate a positive CAM ranking against independently masked input patches.
+    """Prepare a :func:`grad_cam` heat map for :func:`audit_ranking`.
 
     Native activation heatmap is projected using pixel-center nearest cells,
     then averaged within each input patch; this is not a receptive-field proof.
@@ -167,7 +167,7 @@ def gradcam_ranking_case(explanation,predict,image,*,patch_size=(16,16),referenc
 
 
 def graph_ranking_case(explanation,predict,graph,*,outputs=None,budget=ExplanationBudget()):
-    """Preserve target node and graph topology except for the recorded edge interventions."""
+    """Prepare a graph explanation for :func:`audit_ranking`."""
     components=_validate(explanation,"graph","graph_occlusion")
     _callable(predict); _validate_graph(graph); budget.check(len(components))
     metadata=explanation.metadata
@@ -220,7 +220,7 @@ def graph_ranking_case(explanation,predict,graph,*,outputs=None,budget=Explanati
 
 
 def tabular_ranking_case(explanation,adapter,observation,reference,*,budget=ExplanationBudget()):
-    """Bridge prior classification, regression and fixed-horizon forecast APIs.
+    """Prepare a table explanation for :func:`audit_ranking`.
 
     The single intervention reference may differ from the SHAP background;
     no singleton equality is claimed for additive/surrogate methods.

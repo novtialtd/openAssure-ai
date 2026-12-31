@@ -12,6 +12,8 @@ from .core import Attribution
 
 @dataclass(frozen=True)
 class FeatureSemantics:
+    """How to describe one column: its label, unit, and whether it can change."""
+
     label: str
     description: str = ""
     unit: str | None = None
@@ -25,6 +27,8 @@ class FeatureSemantics:
 
 @dataclass(frozen=True)
 class Interpretation:
+    """An explanation in the words of one domain, made by :func:`interpret`."""
+
     domain: str
     audience: str
     target: str
@@ -36,6 +40,7 @@ class Interpretation:
     provenance: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """The interpretation as a dictionary."""
         return {"domain": self.domain, "audience": self.audience, "target": self.target,
                 "method": self.method, "prediction": self.prediction,
                 "statements": list(self.statements), "warnings": list(self.warnings),
@@ -44,6 +49,8 @@ class Interpretation:
 
 
 class DomainPlugin(Protocol):
+    """What a domain must provide: a name, column descriptions, target labels and cautions."""
+
     name: str
     features: Mapping[str, FeatureSemantics]
     target_labels: Mapping[str, str]
@@ -52,6 +59,8 @@ class DomainPlugin(Protocol):
 
 @dataclass(frozen=True)
 class ConfigurableDomain:
+    """A domain you describe yourself, for use with :func:`interpret`."""
+
     name: str
     features: Mapping[str, FeatureSemantics] = field(default_factory=dict)
     target_labels: Mapping[str, str] = field(default_factory=dict)
@@ -65,11 +74,12 @@ class ConfigurableDomain:
 
 
 class DomainRegistry:
-    """Explicit registry; no implicit discovery or execution of third-party code."""
+    """A list of domains you can look up by name. Nothing is added on its own."""
     def __init__(self):
         self._plugins: dict[str, DomainPlugin] = {}
 
     def register(self, plugin: DomainPlugin, *, replace: bool = False) -> None:
+        """Add a domain. ``replace=True`` allows a name that is already used."""
         key = plugin.name.strip().lower()
         if not key:
             raise ValueError("Plugin name cannot be blank")
@@ -78,16 +88,19 @@ class DomainRegistry:
         self._plugins[key] = plugin
 
     def get(self, name: str) -> DomainPlugin:
+        """The domain with this name."""
         try:
             return self._plugins[name.strip().lower()]
         except KeyError as exc:
             raise KeyError(f"Unknown domain: {name}") from exc
 
     def available(self) -> tuple[str, ...]:
+        """The names of all the domains, in order."""
         return tuple(sorted(self._plugins))
 
 
 def fraud_domain() -> ConfigurableDomain:
+    """The built-in wording for fraud models."""
     return ConfigurableDomain("fraud", features={
         "amount": FeatureSemantics("Transaction amount", "Observed transaction value", "currency", True),
         "balance_change": FeatureSemantics("Balance change", "Observed account balance difference", "currency", False),
@@ -99,6 +112,7 @@ def fraud_domain() -> ConfigurableDomain:
 
 
 def insurance_domain() -> ConfigurableDomain:
+    """The built-in wording for insurance models."""
     return ConfigurableDomain("insurance", features={
         "mileage": FeatureSemantics("Annual mileage", "Recorded or estimated annual driving distance", "miles/year", True),
         "safety": FeatureSemantics("Safety score", "Model input representing safety-related characteristics", None, True),
@@ -112,6 +126,7 @@ def insurance_domain() -> ConfigurableDomain:
 
 def interpret(attribution: Attribution, plugin: DomainPlugin, *, audience: str = "analyst",
               top_k: int = 5, model_version: str | None = None) -> Interpretation:
+    """Describe an attribution in the words of a domain. The numbers are not changed."""
     if audience not in ("analyst", "developer", "customer", "auditor"):
         raise ValueError("Unsupported audience")
     if not isinstance(top_k, int) or isinstance(top_k, bool) or not 1 <= top_k <= 100:

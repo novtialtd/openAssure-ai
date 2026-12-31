@@ -27,14 +27,20 @@ _CLEAR_LEAD = .15
 
 
 def explore_text(model, text, *, target=None, tokenizer=None, classes=None, limit=None, device="cpu", name=None):
-    """Set up one text to explain. Returns a :class:`TextCase`.
+    """Set up one text to explain.
 
-    ``model`` is a Hugging Face sequence classifier, passed with its fast ``tokenizer``, or any fitted
-    classifier whose ``predict_proba`` takes a list of texts, such as a scikit-learn pipeline.
+    Args:
+        model: A Hugging Face sequence classifier, or a fitted classifier whose ``predict_proba`` takes a list of texts.
+        text: The text to explain, with spaces between its words.
+        target: The answer to explain. Without it, the model's own answer is used.
+        tokenizer: The fast tokenizer of a Hugging Face model.
+        classes: New names for the answers, in the model's order.
+        limit: The chance from which the target counts as the answer. Without it, the highest chance wins.
+        device: Where a Hugging Face model runs, such as ``"cpu"`` or ``"cuda"``.
+        name: A name for this text, shown on the report.
 
-    ``target`` is the answer to explain; without it, the model's own answer is used. ``classes`` renames
-    the answers, in the model's order. ``limit`` is the chance from which the target counts as the
-    answer; without it, the answer with the highest chance wins. ``name`` is shown on the report.
+    Returns:
+        A :class:`TextCase`.
     """
     if tokenizer is not None:
         reader = _Network(model, tokenizer, text, classes, device)

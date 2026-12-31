@@ -474,7 +474,7 @@ def _signed_bytes(bundle):
 def verify_bundle(bundle, *, trusted_keys: Mapping, expected_tenant=None,
                   expected_case_id=None, expected_model_id=None, expected_model_version=None,
                   expected_artifact_sha256=None, expected_policy_id=None, expected_policy_sha256=None, now=None):
-    """Verify a signed bounded envelope against an external key trust store.
+    """Check a signed evidence file with a public key you trust.
 
     This checks its signature, semantics, evidence digests, optional expected
     scope and validity interval. It does not query the issuer for revocation

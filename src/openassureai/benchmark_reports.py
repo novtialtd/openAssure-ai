@@ -12,6 +12,8 @@ from .ranking_assurance import _strict_json, _finite, _mean
 
 @dataclass(frozen=True)
 class BenchmarkEntry:
+    """One named report in a benchmark."""
+
     name: str
     report: AssuranceReport
     description: str = ""
@@ -30,7 +32,7 @@ class BenchmarkEntry:
 
 
 def summarize_benchmark(reports, *, metric_name):
-    """Only aggregate truly comparable context, units, method and metric settings.
+    """Average the measurements of reports that can fairly be compared. Others are refused.
 
     Returns coverage and descriptive statistics, never mixes modalities/targets.
     Different reference hashes or checkpoint conventions are not pooled.
@@ -77,6 +79,7 @@ def _entries(entries):
 
 
 def benchmark_report_json(entries,*,title="Cross-modality explanation benchmark",metadata=None):
+    """Benchmark entries as JSON."""
     if not isinstance(title,str): raise TypeError("Title must be a string")
     if metadata is not None and not isinstance(metadata,Mapping): raise TypeError("Metadata must be a mapping")
     return json.dumps({"schema_version":"1.0","title":title,"metadata":dict(metadata or {}),
@@ -106,6 +109,7 @@ def _curve(details):
 
 
 def render_benchmark_html(entries,*,title="Cross-modality explanation benchmark"):
+    """Benchmark entries as one HTML page."""
     if not isinstance(title,str): raise TypeError("Title must be a string")
     sections=[]
     for entry in _entries(entries):

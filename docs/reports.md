@@ -1,23 +1,20 @@
-# Unified Explainability Reports — Milestone 3
+# Build your own report
 
-`build_report` composes **previously calculated** attribution, assurance, interaction, community and counterfactual results into one validated immutable `ExplanationReport`. It does not rerun a model or silently synthesize missing explanations.
+`case.report` suits most needs. `build_report` puts together results you already have, such as [measurements](assurance.md) and [alternatives](optimization.md), and can also save them as data.
 
-```python
-from openassureai import build_report
-report = build_report(report_id='case-1', model_name='risk-v4', target='high',
-                      prediction=0.73, attribution=attribution,
-                      assurance=assurance, optimization=optimization,
-                      interactions=unique_pairs_matrix, communities=communities,
-                      narrative='Model contribution summary',
-                      context={'model_version':'4.2','data_version':'2026-12'})
-report.export_json('report.json')
-report.export_html('report.html')
+```{run}
+:quiet:
+from openassureai import SklearnAdapter, build_report, narrative, shap_explain
+
+reasons = shap_explain(SklearnAdapter(model), past, new.iloc[[22]], "missed")[0]
+report = build_report(report_id="case-22", model_name="Loan model", target="missed",
+                      prediction=reasons.prediction, attribution=reasons, narrative=narrative(reasons),
+                      context={"model_version": "v1", "data": "made up"})
+report.export_html("report.html")
+report.export_json("report.json")
 ```
 
-In a Jupyter or Colab notebook, put `report` on the last line of a cell to see it on the page.
-
-HTML exports are standalone, responsive, print-friendly and include no JavaScript or external resources. User-supplied strings are HTML-escaped. JSON exports use a versioned `schema_version`, explicit `null` for absent sections, and reject nonfinite numbers and unsupported objects. Both formats include limitations and preserve provenance supplied through `context`.
-
-The report displays signed local attributions, assurance diagnostics, counterfactual alternatives, unique feature interactions and communities when provided. It **does not** establish causal validity or an overall trust score. Exports may contain sensitive feature values: apply appropriate access controls and redaction *before* writing or sharing them. HTML is a static report, not a live multi-user dashboard. A PDF can be produced by printing the HTML from a browser; no PDF renderer is bundled.
-
-Run `python examples/unified_report.py` to generate `demo_reports/insurance_report.html` and `demo_reports/insurance_report.json` using synthetic inputs.
+- It also takes `assurance`, `optimization`, `interactions`, `communities` and `interpretation`. It calculates nothing itself, and leaves out what you do not give.
+- In a notebook, put `report` on the last line of a cell to see it.
+- The page has no scripts and needs no internet connection. To get a PDF, print it from your browser.
+- Both files can contain a person's details. Decide who may see them before you share them.

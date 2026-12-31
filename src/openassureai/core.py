@@ -35,11 +35,14 @@ def _probabilities(values,x,classes):
 
 
 class SklearnAdapter:
+    """Wraps a fitted classifier that has ``predict_proba`` or ``decision_function``."""
+
     def __init__(self, model):
         self.model = model
         self.classes = list(getattr(model, "classes_", []))
 
     def predict_proba(self, x):
+        """The chance of each answer, one row per case."""
         if hasattr(self.model, "predict_proba"):
             return _probabilities(self.model.predict_proba(x),x,self.classes)
         if hasattr(self.model, "decision_function"):
@@ -55,12 +58,15 @@ class SklearnAdapter:
 
 
 class TorchAdapter:
+    """Wraps a PyTorch classifier for tables of numbers. ``output`` is ``"logits"`` or ``"probabilities"``."""
+
     def __init__(self, model, classes=None, device="cpu", output="logits"):
         if output not in ("logits", "probabilities"):
             raise ValueError("output must be logits or probabilities")
         self.model, self.classes, self.device, self.output = model, list(classes) if classes is not None else [], device, output
 
     def predict_proba(self, x):
+        """The chance of each answer, one row per case."""
         import torch
         a = frame(x).to_numpy(dtype=np.float32)
         modes = [(module,module.training) for module in self.model.modules()]
@@ -102,6 +108,7 @@ def target_index(adapter, target):
 
 
 def score(adapter, x, target):
+    """The chance of ``target`` for each row."""
     idx = target_index(adapter, target)
     p = _probabilities(adapter.predict_proba(x),x,adapter.classes)
     if idx>=p.shape[1]: raise ValueError("Invalid prediction matrix or class index")
@@ -110,6 +117,8 @@ def score(adapter, x, target):
 
 @dataclass
 class Attribution:
+    """What each column did to one prediction. ``values`` holds the contributions, on the probability scale."""
+
     method: str
     target: Any
     values: dict
@@ -121,6 +130,7 @@ class Attribution:
     def summary(self):
         # Normalise before multiplying by 100: multiplying first can exceed
         # the exact upper bound through floating-point rounding.
+        """The contributions as a list, the strongest first."""
         import math
 
         contributions = {key: float(value) for key, value in self.values.items()}
@@ -187,7 +197,7 @@ def _shap_rows(predict, bg, obs, max_evals):
 
 
 def shap_explain(adapter, background, observations, target, max_background=MAX_BACKGROUND, max_evals=None):
-    """Sampled Shapley values on the probability scale, repeatable for the same inputs.
+    """Explain rows with SHAP, for up to 100 columns. The same inputs always give the same result.
 
     ``max_evals`` sets the sampling effort. Raise it for steadier values; the
     default grows with the number of columns (see ``shap_evaluations``).
@@ -217,6 +227,7 @@ def shap_explain(adapter, background, observations, target, max_background=MAX_B
 
 
 def lime_explain(adapter, background, observation, target, num_samples=1000, categorical_features=()):
+    """Explain one row with LIME, which fits a simpler copy of the model around it. Needs numbers with none missing."""
     from ._lime.lime_tabular import LimeTabularExplainer
     bg, obs = frame(background), frame(observation)
     if list(bg.columns) != list(obs.columns) or len(obs) != 1 or bg.empty:
@@ -252,7 +263,7 @@ def lime_explain(adapter, background, observation, target, num_samples=1000, cat
 
 
 def global_importance(adapter, x, y=None, target=None, n_repeats=5, seed=42):
-    """Target-class permutation sensitivity measured by mean absolute probability change."""
+    """Rank the columns by how much the chance moves when each one is shuffled."""
     if type(n_repeats) is not int or not 1 <= n_repeats <= 100:
         raise ValueError("n_repeats must be positive")
     data = frame(x)
@@ -275,6 +286,7 @@ def global_importance(adapter, x, y=None, target=None, n_repeats=5, seed=42):
 
 
 def narrative(attribution: Attribution, top_k=3):
+    """One sentence naming the strongest contributions."""
     drivers = attribution.summary()[:top_k]
     detail = "; ".join(f"{r['feature']} ({r['direction']}, signed contribution {r['contribution']:+.4f})" for r in drivers)
     return f"For target {attribution.target!r}, model output is {attribution.prediction:.3f}. {attribution.method.upper()} highlights: {detail or 'no features'}. Contributions describe the model, not causal effects or guaranteed interventions."

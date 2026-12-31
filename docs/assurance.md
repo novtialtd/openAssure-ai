@@ -1,31 +1,32 @@
-# Explanation assurance — milestone 1
+# Measure an explanation
 
-This release adds `assess`, `completeness`, `surrogate_fidelity`, `deletion_faithfulness`, `stability`, and `reproducibility` to the existing API.
+[Check a Reason](check_a_reason.md) gives an answer in words. `assess` gives the measurements, for one explanation.
 
-## Contracts
+```{run}
+from openassureai import SklearnAdapter, assess, shap_explain
 
-- **Completeness**: absolute additivity residual on the *target output scale* for additive attribution methods. LIME is explicitly not applicable. Lower is better.
-- **Surrogate fidelity**: a score reported by the underlying explainer. It is **not** an independently measured faithfulness score.
-- **Deletion faithfulness**: average probability reduction after replacing features, in descending absolute-attribution order, with user-supplied reference values. The score can be negative; correlated features may produce off-manifold inputs. Higher is not universally better.
-- **Stability**: mean cosine similarity of attribution vectors after seeded numerical perturbations. The report includes the associated prediction changes, which are essential for interpretation. Similarity near 1 indicates alignment of directions, not accuracy.
-- **Reproducibility**: maximum absolute attribution deviation across repeated identical calls. Lower is better.
+adapter, row = SklearnAdapter(model), new.iloc[[22]]
+background = past.sample(200, random_state=0)
+typical = background.median().to_frame().T
 
-No universal composite trust score is produced. Missing inputs yield explicit `unavailable` states; inapplicable metrics yield `not_applicable`. Any metric can be misleading without appropriate dataset and application-specific validation.
+def explain(one):
+    return shap_explain(adapter, background, one, "missed")[0]
 
-## Quickstart
-
-```python
-from openassureai import assess
-report = assess(adapter, observation, attribution,
-                reference=reference_observation,
-                explain=lambda x: your_explainer(x),
-                mutable=["feature_allowed_to_change"],
-                perturbations=5, seed=42)
-print(report.to_dict())
+report = assess(adapter, row, explain(row), reference=typical, explain=explain, perturbations=3)
+pd.DataFrame([{"measurement": name, "value": metric.value, "status": metric.status}
+              for name, metric in report.metrics.items()]).round(4)
 ```
 
-`explain` must return a single `Attribution` with the same target and ordered feature schema. Both `observation` and `reference` must be one-row numeric DataFrames with the same ordered columns as the attribution. The caller must ensure perturbations and reference substitutions are semantically valid for the domain.
+| Measurement | Meaning | Better |
+|---|---|---|
+| Completeness | How far the reasons are from adding up to the score. Does not apply to LIME. | Lower |
+| Surrogate fidelity | How well LIME's copy fits the model, as LIME reports it. | Higher |
+| Deletion faithfulness | How much the chance falls as the main reasons are replaced by typical values. | Depends on the case |
+| Stability | How alike the reasons are after tiny changes to the numbers. 1 is identical. | Higher |
+| Reproducibility | The largest difference when the same question is repeated. | Lower |
 
-## Limitations and next milestones
+- `reference` is one row of ordinary values. `explain` repeats your explanation. Without them, the measurements that need them are marked `unavailable`.
+- All columns must be numbers.
+- `mutable` names the columns that may be changed slightly. Without it, all are.
 
-This is a **first assurance milestone**, not a certification of model or explanation quality. It does not include domain-aware perturbation sampling, correlated-feature conditional baselines, adversarial robustness attacks, explanation drift monitoring, uncertainty intervals, causal assessment, multi-objective counterfactual optimisation, dashboards or service authentication. A full CI matrix and dependency audit must pass before a production release claim.
+There is no overall score. A high value on one measurement does not make an explanation right.

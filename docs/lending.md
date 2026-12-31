@@ -1,15 +1,17 @@
-# Lending example
+# A full lending example
 
-[`examples/lending.py`](../examples/lending.py) follows one loan decision from model to
+[`examples/lending.py`](https://github.com/novtialtd/openAssure-ai/blob/main/examples/lending.py) follows one loan decision from model to
 report. The applicants and the model are made up. It shows how the tool works; it is not a
 credit policy, and its report is not a legal notice to an applicant.
+
+From a copy of the project:
 
 ```bash
 python -m pip install ".[shap]"
 python examples/lending.py
 ```
 
-To follow it cell by cell, open the [notebook](../notebooks/lending.ipynb) or [run it on Google Colab](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb).
+To follow it cell by cell, open the [notebook](https://github.com/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb) or [run it on Google Colab](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb).
 
 | Step | What happens | Functions |
 |---|---|---|

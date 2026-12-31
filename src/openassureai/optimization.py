@@ -17,6 +17,8 @@ from .tables import align, is_missing, plain, same
 
 @dataclass(frozen=True)
 class Alternative:
+    """One set of changed values, with its new chance and what the change costs."""
+
     values: dict[str, Any]
     target_score: float
     edit_cost: float
@@ -25,6 +27,7 @@ class Alternative:
     diversity: float = 0.0
 
     def to_dict(self):
+        """The alternative as a dictionary."""
         return {"values": {k: plain(v) for k, v in self.values.items()}, "target_score": self.target_score,
                 "edit_cost": self.edit_cost, "changed_features": self.changed_features,
                 "distance": self.distance, "diversity": self.diversity}
@@ -32,6 +35,8 @@ class Alternative:
 
 @dataclass
 class OptimizationResult:
+    """The result of :func:`optimize_counterfactuals`: the alternatives found, and how the search went."""
+
     status: str
     original: dict[str, Any]
     original_score: float
@@ -45,6 +50,7 @@ class OptimizationResult:
     message: str
 
     def to_dict(self):
+        """The result as a dictionary."""
         return {"status": self.status, "original": {k: plain(v) for k, v in self.original.items()},
                 "original_score": self.original_score,
                 "alternatives": [a.to_dict() for a in self.alternatives],
@@ -124,7 +130,7 @@ def optimize_counterfactuals(adapter, observation, target, constraints: DomainCo
                              direction="flip", threshold=0.5, n_alternatives=3,
                              max_attempts=2000, seed=42, mutable=None,
                              diversity_weight=0.35, refinement_fraction=0.3):
-    """Find diverse feasible alternatives with bounded seeded random/refinement search.
+    """Search for several changes that would give another result, within your rules.
 
     ``increase`` means score >= threshold, ``decrease`` means score < threshold;
     ``flip`` selects the opposite side of the original prediction. The results

@@ -15,6 +15,8 @@ from .tables import align, category_columns, check_numbers, is_missing, set_colu
 
 @dataclass(frozen=True)
 class Metric:
+    """One measurement. ``status`` is ``"measured"``, ``"unavailable"`` or ``"not_applicable"``."""
+
     name: str
     value: float | None
     status: str
@@ -29,6 +31,8 @@ class Metric:
 
 @dataclass(frozen=True)
 class AssuranceReport:
+    """The measurements for one explanation, with any warnings. There is no overall score."""
+
     target: Any
     method: str
     metrics: dict[str, Metric]
@@ -36,6 +40,7 @@ class AssuranceReport:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """The report as a dictionary."""
         return asdict(self)
 
 
@@ -57,7 +62,7 @@ def _validated_attribution(attribution: Attribution):
 
 
 def completeness(attribution: Attribution, *, tolerance=1e-3) -> Metric:
-    """Absolute additivity residual, applicable only to additive attributions.
+    """How far the reasons are from adding up to the score. Does not apply to LIME.
 
     LIME's local surrogate weights are not assumed additive to the original model.
     """
@@ -74,7 +79,7 @@ def completeness(attribution: Attribution, *, tolerance=1e-3) -> Metric:
 
 
 def surrogate_fidelity(attribution: Attribution) -> Metric:
-    """Return the surrogate's reported score, without interpreting it as truth."""
+    """How well LIME's copy fits the model, as LIME reports it."""
     _validated_attribution(attribution)
     if attribution.fidelity is None:
         return Metric("surrogate_fidelity", None, "not_applicable", {"reason": "no surrogate score provided"})
@@ -84,7 +89,7 @@ def surrogate_fidelity(attribution: Attribution) -> Metric:
 
 
 def deletion_faithfulness(adapter, observation, attribution: Attribution, reference, *, steps=None) -> Metric:
-    """Deletion AOPC: mean signed drop when replacing top-ranked features with reference values.
+    """How much the chance falls, on average, as the strongest reasons are replaced by reference values.
 
     The reference is a single explicitly selected baseline. This is a diagnostic
     perturbation score, not causal faithfulness. Correlated/off-manifold changes
@@ -111,7 +116,7 @@ def deletion_faithfulness(adapter, observation, attribution: Attribution, refere
 
 
 def stability(adapter, observation, attribution: Attribution, explain: Callable[[pd.DataFrame], Attribution], *, repeats=5, relative_noise=0.01, seed=42, mutable=None) -> Metric:
-    """Mean cosine similarity of attribution vectors under numeric input perturbations.
+    """How alike the reasons stay after small changes to the numbers. 1 means they point the same way.
 
     If the prediction changes materially, this is not a pure explanation-stability
     measure; prediction shifts are returned for inspection. Only mutable numeric
@@ -158,7 +163,7 @@ def stability(adapter, observation, attribution: Attribution, explain: Callable[
 
 
 def reproducibility(observation, attribution: Attribution, explain: Callable[[pd.DataFrame], Attribution], *, repeats=3, atol=1e-6) -> Metric:
-    """Maximum attribution deviation over repeated identical requests."""
+    """The largest difference in any reason when the same request is repeated."""
     original = _validated_attribution(attribution)
     x = _matched_observation(observation, list(attribution.values))
     if isinstance(repeats, bool) or not isinstance(repeats, int) or not 2 <= repeats <= 100:
@@ -177,7 +182,7 @@ def reproducibility(observation, attribution: Attribution, explain: Callable[[pd
 
 
 def assess(adapter, observation, attribution: Attribution, *, reference=None, explain=None, perturbations=5, seed=42, mutable=None) -> AssuranceReport:
-    """Produce a transparent evidence profile, including explicit unavailable metrics.
+    """Measure one explanation. What cannot be measured is marked, and there is no overall score.
 
     No arbitrary composite trust score is calculated. Callers should choose
     application-specific thresholds and review requirements.

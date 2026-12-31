@@ -91,7 +91,7 @@ Other extras are `torch`, `studio`, `evidence` and `all`, plus `captum`, which `
 
 | Area | What it does | Guide |
 |---|---|---|
-| Explain | Shapley, SHAP, LIME, interactions and global sensitivity | [Architecture](https://github.com/novtialtd/openAssure-ai/blob/main/docs/architecture.md) |
+| Explain | Shapley, SHAP, LIME, interactions and global sensitivity | [Methods](https://github.com/novtialtd/openAssure-ai/blob/main/docs/methods.md) |
 | Four views | Why, Shaky Reasons, Second Opinion and Tipping Points for one decision, each with a choice of plots. `check_claim` says whether you can give a reason | [Four views](https://github.com/novtialtd/openAssure-ai/blob/main/docs/views.md) |
 | What-if | Alternative inputs that change the result, within limits you set | [Counterfactuals](https://github.com/novtialtd/openAssure-ai/blob/main/docs/optimization.md) |
 | More model types | Regression, forecasting, text, images and graphs | [Regression](https://github.com/novtialtd/openAssure-ai/blob/main/docs/regression_forecasting.md), [structured data](https://github.com/novtialtd/openAssure-ai/blob/main/docs/structured_modalities.md) |

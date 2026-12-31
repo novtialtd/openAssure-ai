@@ -1,4 +1,4 @@
-# Check signed release evidence
+# Check signed evidence
 
 OpenAssure Enterprise signs a record of the policy, reviews and approvals behind a model
 release. Anyone can check that record with this package. No enterprise licence is needed.
@@ -16,7 +16,7 @@ result = verify_bundle(
 print(result["manifest"])
 ```
 
-From a copy of this repository, install with `python -m pip install ".[evidence]"`. Get the public key from the issuer through
+Install it with `pip install "openassureai[evidence]"`. Get the public key from the issuer through
 a trusted channel, never from the evidence file itself.
 
 The check covers the signature, dates, policy results, approvals and internal consistency.

@@ -1,4 +1,4 @@
-# Studio
+# Set up Studio
 
 Studio runs on your computer for one user. It explains cases, compares versions, searches
 for alternatives, ranks features, benchmarks explanations and compares groups.
@@ -23,7 +23,7 @@ serve_studio([model], studio_path="studio.sqlite")
 table, pick them at random with `table.sample(200, random_state=0)`, because the first rows of a
 sorted table would skew every explanation. Models with up to 8
 columns use the exact method. Larger ones, up to 100 columns, use SHAP, which needs
-`python -m pip install ".[studio,shap]"`. To choose yourself, pass `methods`, for example
+the `shap` extra. To choose yourself, pass `methods`, for example
 `methods=("shap", "lime")`. LIME is for classifiers only. Pass `constraints` to enable the
 what-if simulator. Studio never loads uploaded model files.
 

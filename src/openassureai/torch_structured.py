@@ -42,7 +42,7 @@ def _numpy(value):
 
 
 class TorchTextAdapter:
-    """Wrap a sequence classifier invoked with input_ids and attention_mask kwargs."""
+    """Wraps a PyTorch text classifier that takes ``input_ids`` and ``attention_mask``."""
     def __init__(self, model, *, device="cpu"):
         self.model, self.device = model, device
 
@@ -55,7 +55,7 @@ class TorchTextAdapter:
 
 
 class TorchVisionAdapter:
-    """Wrap an NCHW image model; the callable accepts batched HWC or CHW inputs."""
+    """Wraps a PyTorch image classifier. ``layout`` says whether your images have channels last or first."""
     def __init__(self, model, *, layout="HWC", device="cpu", dtype=None):
         if layout not in ("HWC", "CHW"):
             raise ValueError("layout must be HWC or CHW")
@@ -78,7 +78,7 @@ class TorchVisionAdapter:
 
 
 class TorchGraphAdapter:
-    """Bridge simple NetworkX graphs to model(x, edge_index).
+    """Wraps a PyTorch graph model called as ``model(x, edge_index)``.
 
     Node mode expects (nodes, outputs), graph mode (1, outputs). Undirected
     edges are emitted in both directions, except self-loops. This adapter
@@ -126,6 +126,8 @@ class TorchGraphAdapter:
 
 @dataclass(frozen=True)
 class GradCAMResult:
+    """The heat map from :func:`grad_cam`. Values are relative, from 0 to 1."""
+
     target: str | int
     output_scale: str
     prediction: float
@@ -134,6 +136,7 @@ class GradCAMResult:
     raw_max: float
 
     def to_dict(self):
+        """The result as a dictionary."""
         return {"schema_version": "1.0", "modality": "image", "method": "grad_cam",
                 **asdict(self), "additive": False,
                 "effect_definition": "ReLU of channel-gradient-weighted activation, divided by positive maximum",
@@ -143,7 +146,7 @@ class GradCAMResult:
 
 
 def grad_cam(adapter, image, *, target, layer, outputs=OutputSpec(scale="logit")):
-    """Compute standard Grad-CAM at the native spatial layer resolution.
+    """Draw a heat map from inside one convolution layer of a PyTorch image model.
 
     layer is an exact name from model.named_modules(); it must produce one
     differentiable (1,C,H,W) tensor and execute once for the selected forward.

@@ -1,0 +1,16 @@
+.wy-side-nav-search, .wy-nav-top { background: #17253b; }
+.wy-nav-side { background: #22262e; }
+.wy-nav-content { max-width: 900px; }
+.wy-nav-content-wrap { background: #fcfcfc; }
+.shown { margin: -8px 0 24px; padding: 14px 16px; border: 1px solid #e1e4e5; background: #fff; }
+.rst-content pre.printed { margin: -8px 0 24px; padding: 12px; overflow-x: auto; border: 1px solid #e1e4e5; background: #fff;
+  font-size: 12px; line-height: 1.5; }
+.rst-content table.docutils td, .rst-content table.docutils th { white-space: normal; }
+.rst-content dl.py dd > p:first-child { margin-top: 6px; }
+.rst-content dl.py dt.sig { overflow-wrap: anywhere; }
+.rst-content dl.py dt.sig dl { margin-bottom: 0; }
+.rst-content table.dataframe th { text-align: left; }
+.rst-content h1, .wy-breadcrumbs li, .rst-content dl.field-list dd { overflow-wrap: anywhere; }
+.wy-breadcrumbs li { max-width: 100%; }
+.rst-content dl.field-list dd { min-width: 0; }
+@media (max-width: 480px) { .rst-content dl.field-list { display: block !important; } .rst-content dl.field-list code { white-space: normal; } }
