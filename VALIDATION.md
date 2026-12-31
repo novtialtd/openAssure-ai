@@ -8,8 +8,8 @@ Results for `openassureai` 2.0.0rc21, measured on 31 December 2026.
 | --- | --- |
 | Ubuntu, Python 3.11, 3.12 and 3.13, the `all` packages | 445 passed on each |
 | Windows, Python 3.12, the `all` packages | 445 passed |
-| Ubuntu, Python 3.12, required packages only | 371 passed, 36 skipped |
-| Google Colab's versions, Python 3.13 | All 3 notebooks ran; 396 tests passed, 13 skipped |
+| Ubuntu, Python 3.12, required packages only | 372 passed, 36 skipped |
+| Google Colab's versions, Python 3.13 | All 3 notebooks ran; 397 tests passed, 13 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
 | Ubuntu, Python 3.12, Captum 0.9.0 | 11 passed |
 | Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
