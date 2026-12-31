@@ -1,13 +1,13 @@
 # Validation
 
-Results for `openassureai` 2.0.0rc20, measured on 31 December 2026.
+Results for `openassureai` 2.0.0rc21, measured on 31 December 2026.
 
 ## On GitHub Actions
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11, 3.12 and 3.13, the `all` packages | 444 passed on each |
-| Windows, Python 3.12, the `all` packages | 444 passed |
+| Ubuntu, Python 3.11, 3.12 and 3.13, the `all` packages | 445 passed on each |
+| Windows, Python 3.12, the `all` packages | 445 passed |
 | Ubuntu, Python 3.12, required packages only | 371 passed, 36 skipped |
 | Google Colab's versions, Python 3.13 | All 3 notebooks ran; 396 tests passed, 13 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
@@ -22,7 +22,7 @@ Results for `openassureai` 2.0.0rc20, measured on 31 December 2026.
 
 | Check | Result |
 | --- | --- |
-| Full suite, run in parts | 444 passed |
+| Full suite, run in parts | 445 passed |
 | Captum tests | 11 passed |
 | Studio in Microsoft Edge: three widths, words and missing values, and large models | Passed |
 

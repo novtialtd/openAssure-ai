@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0rc21
 
 - Changed: naming a plot, as in `case.why(plot="bars")`, now shows only that plot. Before, it opened that plot but still showed buttons for the others. Name no plot to get the buttons.
 - Changed: `check_claim` labels its extra detail "See all 7 tries".

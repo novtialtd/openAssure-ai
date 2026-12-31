@@ -1,4 +1,4 @@
-"""Smoke test of the installed package. Run it outside the source folder: python verify_package.py 2.0.0rc20"""
+"""Smoke test of the installed package. Run it outside the source folder: python verify_package.py 2.0.0rc21"""
 
 from importlib import metadata
 from pathlib import Path
@@ -24,6 +24,8 @@ def main(version):
     case = explore(adapter, x, x.iloc[[50]], target=True, limit=.5)
     assert case.main_reason == "a" and case.shaky_reasons(plot="steps").result in ("steady", "shaky", "too_close")
     assert case.check_claim("b").verdict != "say"
+    page = case.why(plot="bars")._repr_html_()
+    assert "class='pick'" not in page and "class='tip'" in page
     assert explore_all(adapter, x, x.head(20), target=True).relies_on().data["detail"][0] == "a"
     model = TabularBinding("demo", "v1", SklearnAdapter(LogisticRegression().fit(x, (x.a > 0).astype(int))),
                            x.head(20), targets=[1])
