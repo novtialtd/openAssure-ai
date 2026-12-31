@@ -23,7 +23,7 @@ the wording.
 | View | Question | Plots |
 |---|---|---|
 | `case.why()` | What moved the score? | `steps`, `bars`, `tug` |
-| `case.shaky_reasons()` | Does the main reason stay the same when we ask again? | `dots`, `ranges` |
+| `case.shaky_reasons()` | Does the main reason stay the same when we ask again? | `steps`, `dots`, `ranges` |
 | `case.second_opinion()` | Does another method give the same reasons? | `sides`, `agreement` |
 | `case.tipping_points()` | What would flip the decision? (counterfactuals) | `map`, `line`, `before_after`, `combined` |
 
@@ -50,6 +50,10 @@ tests used at least 800 past cases; with fewer, the groups of past cases overlap
 Steady is about the model, not the world. In 1,440 made-up cases where the true main reason was known, steady
 reasons matched it 87% of the time and shaky ones 64%. A model that has learned the wrong thing can give a steady wrong reason.
 Steady does not mean the decision is fair or correct.
+
+The `steps` plot goes from the average to this case, one detail at a time. The solid part of each step was there in all
+seven tries. The faded part was not. A step with no solid part pushed the other way in at least one try. Point at a
+step, or tap it, to read what it means. LIME has no `steps` plot, as in Why.
 
 If the decision itself changes in any of the tries, the answer is *Too close to call*. That is not a shaky reason: the
 case sits so near the limit that a person should review it before anyone gives a reason. `view.result` is `"steady"`,

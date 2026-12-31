@@ -234,7 +234,7 @@ class Case:
         return views.why(self, methods, plot, notes)
 
     def shaky_reasons(self, plot=None, method=None):
-        """Whether the main reason stays the same when asked again. Plots: dots, ranges."""
+        """Whether the main reason stays the same when asked again. Plots: steps, dots, ranges."""
         method = method or self.method
         return views.shaky(self, method, *self._holds_up(method), plot)
 

@@ -253,6 +253,68 @@ def _ranges(rows):
         "<p class='note'>Below 0 means it pushed the other way in that try.</p>" if low <= -.5 else "")
 
 
+def _held(sizes):
+    """How much of the first size was there in every try. Nothing, if a try pushed the other way."""
+    return min(abs(s) for s in sizes) if min(sizes) > 0 or max(sizes) < 0 else 0.
+
+
+def _steps_that_hold(case, results, mains):
+    """Connected steps from the average to this case. The solid part of each was there in every try."""
+    order, tries = _order(results[0].values), len(results)
+    shown = order if len(order) <= 7 else [f for i, f in enumerate(order) if i < 6 or f in mains]
+    rest = [f for f in order if f not in shown]
+    rows = [(case.labels[f], show(case.row[f].iloc[0]), [100 * r.values[f] for r in results]) for f in shown]
+    if rest:
+        rows.append((f"The other {len(rest)} details", "", [100 * sum(r.values[f] for f in rest) for r in results]))
+    at = [100 * results[0].baseline]
+    for _, _, sizes in rows:
+        at.append(at[-1] + sizes[0])
+    end = 100 * results[0].prediction
+    ends = [*at, end] + ([] if case.limit is None else [100 * case.limit])
+    low, high = min(ends) - 2, max(ends) + 2
+    place = lambda value: (value - low) / (high - low) * 100
+
+    def row(name, value, track, out, text):
+        # The whole row is read out as one sentence. Pointing at it, or tapping it, shows the same words.
+        return (f"<div class='st h' tabindex='0' role='img' aria-label='{escape(f'{name}. {text}')}'>{_label(name, value)}"
+                f"<span class='tr'>{track}</span><span class='v'>{out}</span><span class='tip'>{escape(text)}</span></div>")
+
+    dot = lambda value: f"<q style='left:{place(value):.2f}%'></q>"
+    line = lambda value: f"<s style='left:{place(value):.2f}%'></s>"
+    html = row(f"The average {case.noun}", "", dot(at[0]) + line(at[0]), f"{at[0]:.0f}%",
+               f"The average chance of {case.outcome} for the past cases is {at[0]:.0f}%. Start here and read down.")
+    for (name, value, sizes), a, b in zip(rows, at, at[1:]):
+        size, up, held = abs(sizes[0]), sizes[0] > 0, _held(sizes)
+        kind, moved, solid = "up" if up else "dn", "raised" if up else "lowered", held / size if size else 0
+        number = f"{size:.0f}" if size >= .95 else f"{size:.1f}"
+        signed = "0" if number == "0.0" else ("+" if up else "\u2212") + number
+        wide = abs(place(b) - place(a))
+        # The number sits on the solid part when it fits there, otherwise beside the step.
+        if wide * solid >= 13:
+            label = f"<em class='n in' style='left:{place(a) + (1 if up else -1) * wide * solid / 2:.2f}%'>{signed}</em>"
+        elif place(max(a, b)) < 87 if up else place(min(a, b)) < 13:
+            label = f"<em class='n r {kind}t' style='left:{place(max(a, b)):.2f}%'>{signed}</em>"
+        else:
+            label = f"<em class='n l {kind}t' style='left:{place(min(a, b)):.2f}%'>{signed}</em>"
+        if signed == "0":
+            text = f"{name} hardly moved the chance."
+        else:
+            text = f"{signed} means {name} {moved} the chance by {number} point{'' if number == '1' else 's'}, from {a:.0f}% to {b:.0f}%."
+        least, most = _points(held), _points(max(abs(s) for s in sizes))
+        if not held:
+            text += f" We asked {tries} times, and sometimes it did not push this way, so do not rely on it."
+        elif least == most:
+            text += f" We asked {tries} times, and it did about the same every time."
+        else:
+            text += f" We asked {tries} times. It always {moved} the chance, by {least} to {most} points."
+        html += row(name, value, f"<i class='{kind} step' style='left:{place(min(a, b)):.2f}%;width:{wide:.2f}%;--s:{100 * solid:.1f}%'></i>"
+                    f"{label}{line(b)}", "", text)
+    decided = "" if case.limit is None else f" The limit is {_limit(case)}. Result: {case.decision}."
+    html += row(f"This {case.noun}", "", dot(end), f"{end:.0f}%", f"Everything together gives a {end:.0f}% chance of {case.outcome}.{decided}")
+    return (f"<div class='why wf'>{_limit_line(case, low, high - low)}{html}</div><p class='key ks'><span><i class='gr'></i>Solid: held up in all "
+            f"{tries} tries</span><span><i class='gr fade'></i>Faded: did not always hold</span></p>")
+
+
 def shaky(case, method, results, mains, flips, result, plot):
     first, tries = mains[0], len(mains)
     counts = pd.Series(mains).value_counts()
@@ -291,11 +353,16 @@ def shaky(case, method, results, mains, flips, result, plot):
         head, rest = summary.split(". ", 1)
         plots = [("Dots", "dots", f"Each dot is one try. {meaning}", dots),
                  ("Ranges", "ranges", f"Each dot is one try. It shows how much that detail {verb} the chance.", ranges)]
+        if method != "lime":
+            plots.insert(0, ("Steps", "steps", "Read down from the average. Point at a step, or tap it, to see what it means.",
+                             _steps_that_hold(case, results, mains)))
         given = "" if method == case.method else f'method="{method}"'
         return f"<p><b>{escape(head)}.</b> {escape(rest)}</p>{f'<p>{escape(advice)}</p>' if advice else ''}{_plots('shaky_reasons', plots, plot, code, given)}<p class='note'>{how}</p>"
 
-    if plot not in (None, "dots", "ranges"):
-        raise ValueError("plot must be one of dots, ranges")
+    if plot not in (None, "steps", "dots", "ranges"):
+        raise ValueError("plot must be one of steps, dots, ranges")
+    if plot == "steps" and method == "lime":
+        raise ValueError("LIME's reasons do not add up to the score, so there is no Steps plot; use dots or ranges")
     data = pd.DataFrame([{"try": i, "main_reason": m, "chance": r.prediction, **{f: r.values[f] for f in case.features}}
                          for i, (m, r) in enumerate(zip(mains, results), 1)])
     view = View("shaky_reasons", "Shaky Reasons", summary, body, data)
@@ -584,6 +651,11 @@ CSS = (".oa{--o:#d0582b;--b:#2a6fc4;--k:#17253b;--m:#526477;--l:#dce4ed;color-sc
        ".oa .at{font-weight:600;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 0 5px #fff;white-space:nowrap;transform:translate(-50%,-36px)}.oa .at.bl{transform:translate(-50%,10px)}.oa .at.end{transform:translate(calc(-100% + 12px),-38px)}.oa .at.end.bl{transform:translate(calc(-100% + 12px),10px)}.oa .at.start{transform:translate(-8px,-38px)}.oa .at.start.bl{transform:translate(-8px,10px)}"
        ".oa .say{font-size:25px;line-height:1.9;margin:16px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}.oa .say span,.oa .say del{padding:4px 5px;border-radius:5px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.oa .say del{text-decoration-thickness:3px;color:var(--m);background:#edf0f4}.oa .by{font-size:15px;font-weight:400;color:var(--m);margin:16px 0 -12px}.oa .big{font-size:26px;line-height:1.3;font-weight:600;margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}"
        ".oa .sh{background:#fff;border:2px solid var(--k)}.oa .tr .sh{border-left:0}.oa .tr .all{border-left:2px solid var(--k)}.oa .ks span{display:inline-block;margin-right:18px}.oa .ks u{display:inline-block;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #8a5a00;margin-right:6px}.oa .ks .wd{background:#7b8a9b;box-shadow:none}.oa .ramp i{width:120px;margin:0 8px;background:linear-gradient(90deg,rgb(150,190,235),rgb(12,40,84))}.oa .sw{--c:0px}.oa .sw .st{min-height:90px;grid-template-columns:var(--a) 1fr}.oa .sw .tr{height:86px;border-bottom:1px solid #eef2f6}.oa .sw em{top:50%;width:6px;height:6px;margin:-3px;opacity:.85}.oa .sw em.no{background:#fff;box-shadow:inset 0 0 0 1.5px #8a5a00}.oa .sw em.wd{background:#7b8a9b}.oa .sw s{position:absolute;top:0;bottom:0;border-left:1px solid #7b8a9b}.oa .sw .ax{min-height:28px}.oa .sw .ax .tr{height:24px;border:0}.oa .zero{position:absolute;transform:translateX(-50%)}"
+       ".oa .wf{--a:165px;--c:46px;margin-top:14px;padding-top:26px}.oa .wf .st{min-height:36px}.oa .wf .st b{font-size:14px;line-height:1.25}.oa .wf .st small{font-size:13px}.oa .wf .tr{height:20px;z-index:0}.oa .wf .v{font-size:14px;font-weight:600;padding-left:8px;white-space:nowrap}.oa .wf .lim span{font-size:13px}"
+       ".oa .wf .step{--c1:var(--o);--c2:#f0c5b6;min-width:7px;border-radius:0;background:linear-gradient(90deg,var(--c1) var(--s),var(--c2) var(--s));clip-path:polygon(0 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,0 100%)}.oa .wf .dn.step{--c1:var(--b);--c2:#b9d1ee;background:linear-gradient(270deg,var(--c1) var(--s),var(--c2) var(--s));clip-path:polygon(7px 0,100% 0,100% 100%,7px 100%,0 50%)}"
+       ".oa .wf .n{top:0;width:auto;height:20px;margin:0;border-radius:0;background:none;opacity:1;font-style:normal;font-weight:600;font-size:13px;line-height:20px;white-space:nowrap;z-index:1}.oa .wf .in{color:#fff;transform:translateX(-50%)}.oa .wf .r,.oa .wf .l{height:16px;line-height:16px;top:2px;padding:0 3px;background:#fff}.oa .wf .r{margin-left:4px}.oa .wf .l{transform:translateX(calc(-100% - 4px))}.oa .wf .upt{color:#a63d14}.oa .wf .dnt{color:#1f5a9e}"
+       ".oa .wf s{position:absolute;top:10px;height:42px;border-left:1px solid #a9b6c4;z-index:-1}.oa .wf q{position:absolute;quotes:none;width:12px;height:12px;border-radius:50%;background:var(--k);top:4px;margin-left:-6px}.oa .gr{background:#526477}.oa .fade{opacity:.32}"
+       ".oa .h{position:relative;outline:0}.oa .h:hover b,.oa .h:focus b{color:#1f5f8b}.oa .h:focus-visible{box-shadow:0 0 0 2px #1f5f8b}.oa .tip{display:none;position:absolute;z-index:9;left:60px;right:0;top:calc(100% - 2px);background:#fff;color:#3d4c60;border:1px solid #d3dbe4;border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.5;box-shadow:0 3px 12px rgba(23,37,59,.1);pointer-events:none}.oa .h:hover>.tip,.oa .h:focus>.tip{display:block}.oa:has(.h:hover) .h:focus:not(:hover)>.tip{display:none}"
        ".oa table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 0}.oa th,.oa td{text-align:left!important;vertical-align:top;padding:10px 14px 10px 0;border:0;border-bottom:1px solid #e6ebf1;background:none}.oa th{color:var(--m);font-weight:600}.oa .menu table{width:auto}.oa .menu td{padding-right:40px}.oa summary{cursor:pointer;color:#1f5f8b;padding:10px 0;width:fit-content}"
-       "@container (max-width:600px){.oa .say{font-size:21px}.oa .big{font-size:22px}.oa h1{font-size:33px}.oa .lead{font-size:18px}.oa section{margin-top:52px}.oa .map{height:290px}.oa .tabs{gap:0 16px}.oa .tabs span{width:100%;padding:8px 0 0}.oa .why{--a:0px;--c:0px}.oa .st{grid-template-columns:1fr auto;padding:9px 0}.oa .st b,.oa .v{position:relative;z-index:1}.oa .st b{grid-area:1/1;justify-self:start;background:#fff;padding-right:6px}"
+       "@container (max-width:600px){.oa .say{font-size:21px}.oa .big{font-size:22px}.oa h1{font-size:33px}.oa .lead{font-size:18px}.oa section{margin-top:52px}.oa .map{height:290px}.oa .tabs{gap:0 16px}.oa .tabs span{width:100%;padding:8px 0 0}.oa .why{--a:0px;--c:0px}.oa .tip{left:0}.oa .wf .st{padding:6px 0}.oa .wf .st b{padding:0 6px 2px 0}.oa .wf s{height:56px}.oa .st{grid-template-columns:1fr auto;padding:9px 0}.oa .st b,.oa .v{position:relative;z-index:1}.oa .st b{grid-area:1/1;justify-self:start;background:#fff;padding-right:6px}"
        ".oa .st small{display:inline;margin-left:8px}.oa .v{grid-area:1/2;padding-left:8px}.oa .tr{grid-area:2/1/3/3;margin-top:5px}.oa .side.dn{padding-right:10px}.oa .side.up{padding-left:10px}.oa .side h4{font-size:15px}.oa .duo>div{grid-template-columns:1fr;gap:4px}.oa .slope{grid-template-columns:1fr 44px 1fr;gap:0 8px}.oa .slope li{font-size:15px}.oa .zone{font-size:15px}.oa .menu td{padding-right:16px}.oa .dots i{width:25px;height:25px}.oa .sw .st{grid-template-columns:1fr}.oa .sw .tr{grid-area:2/1;margin-top:0}}")

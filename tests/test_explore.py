@@ -10,7 +10,7 @@ from openassureai import explore, exact_shapley, shap_interactions
 from openassureai.shapley import TooSlow
 
 WEIGHTS = {"income": -.004, "loan": .003, "debts": .002, "age": .0005}
-PLOTS = {"why": ("steps", "bars", "tug"), "shaky_reasons": ("dots", "ranges"),
+PLOTS = {"why": ("steps", "bars", "tug"), "shaky_reasons": ("steps", "dots", "ranges"),
          "second_opinion": ("sides", "agreement"), "tipping_points": ("map", "line", "before_after", "combined")}
 
 
@@ -136,6 +136,44 @@ def test_a_score_near_the_average_is_too_close_without_a_limit():
     assert view.result == "too_close" and "close to the average" in view.summary
     assert "review" not in view._repr_html_() and "limit" not in view.summary
     assert explore(Line(), x, ROW, target="missed").shaky_reasons().result != "too_close"
+
+
+def test_steps_are_solid_only_where_every_try_agreed():
+    case = lending()
+    view = case.shaky_reasons(plot="steps")
+    html = view._repr_html_()
+    solid = [float(s) for s in re.findall(r"--s:([\d.]+)%", html)]
+    order = sorted(WEIGHTS, key=lambda f: -abs(case.explanation().values[f]))
+    for f, share in zip(order, solid, strict=True):
+        sizes = view.data[f]
+        same = (sizes > 0).all() or (sizes < 0).all()
+        assert share == pytest.approx(100 * sizes.abs().min() / abs(sizes[0]) if same else 0, abs=.06)
+    first = 100 * case.explanation().values[order[0]]
+    assert f"+{first:.0f} means {case.labels[order[0]]} raised the chance by {first:.0f} points" in html and "Result: Declined." in html
+    assert html.count("class='tip'") == 6 and "The limit is 45%" in html
+
+
+def test_a_step_that_changes_direction_is_not_solid():
+    from openassureai.views import _held
+    assert _held([3., 2., 5.]) == 2 and _held([-3., -4.]) == 3 and _held([3., -1.]) == 0 and _held([0., 1.]) == 0
+
+
+def test_steps_always_show_a_detail_that_came_first_in_some_try():
+    from types import SimpleNamespace as Made
+    from openassureai.views import _steps_that_hold
+    names = list("abcdefghij")
+    x = pd.DataFrame(np.ones((1, 10)), columns=names)
+    case = Made(labels={f: f"Detail {f}" for f in names}, row=x, limit=None, noun="<i>case", outcome="x")
+    tries = [Made(values={f: (10 - i) / 100 for i, f in enumerate(names)}, baseline=.1, prediction=.65)] * 2
+    html = _steps_that_hold(case, tries, ["a", "j"])
+    assert "<b>Detail j" in html and "<b>Detail g" not in html and "The other 3 details" in html
+    assert "limit" not in html and "<i>case" not in html
+
+
+def test_lime_has_no_steps_that_hold():
+    with pytest.raises(ValueError, match="do not add up"):
+        lending().shaky_reasons(method="lime", plot="steps")
+    assert "Steps" not in lending().shaky_reasons(method="lime")._repr_html_()
 
 
 def test_groups_that_share_past_cases_say_so():
