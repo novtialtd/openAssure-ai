@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed tabular explanations that picked the first column when multiple reasons tied.
+  Claim checks now require a unique leader in all seven tries and a unique largest
+  positive swap effect for “Say it”. Reports and overviews show ties explicitly.
+
 ## 2.0.0rc21
 
 - Changed: naming a plot, as in `case.why(plot="bars")`, now shows only that plot. Before, it opened that plot but still showed buttons for the others. Name no plot to get the buttons.

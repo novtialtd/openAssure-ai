@@ -1,0 +1,119 @@
+"""A feature must win on evidence, never because its column appeared first."""
+from dataclasses import replace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from openassureai import Case, explore, explore_all
+
+
+class Flags:
+    classes = [0, 1]
+
+    def __init__(self, device=.375, location=.375):
+        self.device, self.location = device, location
+
+    def predict_proba(self, frame):
+        p = .125 + self.device * (frame["device"] == "yes") + self.location * (frame["location"] == "yes")
+        return np.column_stack((1 - p, p))
+
+
+PAST = pd.DataFrame({f: ["no", "no", "no", "yes"] * 200 for f in ("device", "location")})
+BOTH = {"device": "yes", "location": "yes"}
+
+
+def flags(model=None, row=BOTH, past=PAST, **options):
+    return explore(model or Flags(), past, row, target=1, limit=.65, **options)
+
+
+@pytest.mark.parametrize("value", ["yes", "no"])
+def test_no_unique_reason_on_either_side_of_the_limit(value):
+    for past in (PAST, PAST.iloc[:, ::-1]):
+        case = flags(row=dict.fromkeys(PAST, value), past=past)
+        assert case.main_reason is None
+        assert case.shaky_reasons().result == "shaky"
+        assert set(case.data().main_reason_in) == {"0 of 7"}
+        for requested in (None, "device", "location"):
+            claim = case.check_claim(requested)
+            assert claim.reason == requested and claim.verdict == "do_not_say"
+            assert claim.checks["same_decision"] and claim.checks["points_this_way"]
+            assert not claim.checks["comes_first"] and not claim.checks["drives_score"]
+            assert claim.data.first_reason.isna().all()
+            assert "mattered more" not in claim._repr_html_()
+
+
+def test_unique_leader_survives_reordering_and_only_roundoff_is_a_tie():
+    for past in (PAST, PAST.iloc[:, ::-1]):
+        assert flags(Flags(.375, .375 + 1e-13), past=past).main_reason is None
+        case = flags(Flags(.375, .375 + .0001), past=past)
+        assert case.main_reason == "location"
+        assert case.check_claim().verdict == "say"
+        assert case.check_claim("device").verdict == "do_not_say"
+
+
+def test_one_tied_repeat_prevents_a_single_definitive_reason(monkeypatch):
+    case = flags(Flags(.5, .25))
+    results = list(case._ask_again(case.method))
+    results[3] = replace(results[3], values={"device": .2, "location": .2})
+    monkeypatch.setattr(case, "_ask_again", lambda method: results)
+    assert case.shaky_reasons().result == "shaky"
+    assert case.check_claim().verdict == "care"
+    assert not case.check_claim().checks["comes_first"]
+
+
+def test_equal_swap_effects_do_not_confirm_a_unique_attribution(monkeypatch):
+    case = flags(Flags(.5, .25))
+    monkeypatch.setattr(case, "_without", lambda: {"location": .4, "device": .4})
+    claim = case.check_claim()
+    assert claim.checks["comes_first"] and not claim.checks["drives_score"]
+    assert claim.verdict == "care"
+    assert "mattered more" not in claim._repr_html_()
+
+
+def test_changed_decision_still_takes_priority_over_a_tie(monkeypatch):
+    case = flags()
+    results = list(case._ask_again(case.method))
+    results[-1] = replace(results[-1], prediction=.6)
+    monkeypatch.setattr(case, "_ask_again", lambda method: results)
+    assert case.shaky_reasons().result == "too_close"
+    assert case.check_claim().verdict == "too_close"
+    assert "The decision changed" in case.check_claim()._repr_html_()
+
+
+def test_tied_report_does_not_name_one_reason(tmp_path):
+    case = flags(labels={"device": "<b>Device", "location": "Location"})
+    assert "Tied for first" in case.why(method="exact").summary
+    for view in (case.shaky_reasons(), case.check_claim()):
+        assert "&lt;b&gt;Device" in view._repr_html_()
+        assert "<b>Device" not in view._repr_html_()
+    html = case.report(tmp_path / "case.html", ["why", "shaky_reasons"]).read_text(encoding="utf-8")
+    assert "No single reason stands out" in html and "The main reason was" not in html
+
+
+def test_numeric_changes_follow_the_feature_after_reordering():
+    class Numeric:
+        classes = [0, 1]
+
+        def predict_proba(self, x):
+            p = .1 + .3 * x["a"] + .3 * x["b"]
+            return np.column_stack((1 - p, p))
+
+    past = pd.DataFrame({"a": np.zeros(20), "b": np.zeros(20)})
+    cases = [explore(Numeric(), x, {"a": 1., "b": 1.}, target=1, limit=.5)
+             for x in (past, past.iloc[:, ::-1])]
+    a, b = [case.shaky_reasons(method="exact").data for case in cases]
+    pd.testing.assert_frame_equal(a, b[a.columns])
+    assert a.main_reason.isna().iloc[0] and a.main_reason.notna().any()
+
+
+@pytest.mark.parametrize("tied", [10, 20])
+def test_overview_counts_every_tied_row_without_assigning_it_to_a_feature(tied, monkeypatch):
+    # Keep this multi-row check inexpensive even when SHAP is installed.
+    monkeypatch.setattr(Case, "method", property(lambda self: "exact"))
+    rows = pd.DataFrame([BOTH] * tied + [dict(BOTH, location="no")] * (20 - tied))
+    view = explore_all(Flags(), PAST, rows, target=1, limit=.45).main_reasons()
+    assert view.total == 20 and view.shaky == tied
+    assert view.data.main_reason.isna().sum() == tied
+    assert set(view.data.loc[view.data.main_reason.isna(), "same_in"]) == {"0 of 7"}
+    assert "Tied for first" in view._repr_html_() and f"{tied} cases" in view._repr_html_()
