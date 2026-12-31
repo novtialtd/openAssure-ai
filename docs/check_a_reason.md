@@ -4,7 +4,7 @@ A method always gives a main reason, even when that reason would change if you a
 
 ## What it checks
 
-1. **Does the reason come first every time?** It asks 7 times: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases.
+1. **Does the reason come first, on its own, every time?** It asks 7 times: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases.
 2. **Does the score move most when that detail is taken away?** The detail's value is swapped for the one in each of up to 200 past cases, and the scores are averaged.
 
 It needs the `limit`, because a reason only makes sense for a decision.
@@ -13,7 +13,7 @@ It needs the `limit`, because a reason only makes sense for a decision.
 
 | Answer | In code | When |
 |---|---|---|
-| Say it | `say` | Both are true. |
+| Say it | `say` | Both are true, with no ties. |
 | Say it with care | `care` | Only one is true. Give another reason as well. |
 | Do not say it | `do_not_say` | Neither is true, or the details taken together pushed the other way. |
 | Too close to call | `too_close` | The decision itself changed in at least one try. |
@@ -61,6 +61,10 @@ This applicant is just over the limit. A person should review the case before an
 applicant(974).check_claim()
 ```
 
+## When reasons tie
+
+If two details matter equally, neither is the main reason. The page then names them together, and `view.reason` is `None`. You can still check each one by name.
+
 ## Steady and shaky reasons
 
 `case.shaky_reasons()` shows the first check on its own, with [three plots](plots.md#does-the-reason-hold-up). Its answer is in `view.result`:
@@ -68,7 +72,7 @@ applicant(974).check_claim()
 | Answer | In code | Meaning |
 |---|---|---|
 | Steady | `steady` | The same reason came first in all 7 tries. |
-| Shaky | `shaky` | Another reason came first at least once. Give more than one reason. |
+| Shaky | `shaky` | Another reason came first, or tied for first, at least once. Give more than one reason. |
 | Too close to call | `too_close` | The decision itself changed in at least one try. |
 
 ## What our tests found

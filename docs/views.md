@@ -79,10 +79,19 @@ This checks one sentence, such as "Declined mainly because of Monthly income", a
 
 | Verdict | In code | When |
 |---|---|---|
-| Say it | `say` | The reason came first in all seven tries, and taking it away changed the score most. |
+| Say it | `say` | The reason came first on its own in all seven tries, and swapping it out moved the score away from the decision more than any other swap. |
 | Say it with care | `care` | Only one of those two is true. Give another reason as well. |
 | Do not say it | `do_not_say` | Neither is true, or the details taken together pushed the other way. |
 | Too close to call | `too_close` | The decision itself changed in at least one try. |
+
+For tabular cases, a tie for first leaves `case.main_reason` and the default
+`case.check_claim().reason` as `None`. The report names the tied details together.
+You can still check each one by name. A tie in any try prevents a steady result.
+If the decision changes, *Too close to call* takes priority. The overview counts
+initial ties separately, with zero wins credited to any one detail.
+
+Both the attribution check and the swap check compare each value with the maximum
+using relative tolerance `1e-9` and absolute tolerance `1e-12` before display rounding.
 
 To take a detail away, its value is swapped for the one in each of up to 200 past cases, and the scores are averaged.
 When details go together, such as income and savings, some of those swaps are unlikely in real life.

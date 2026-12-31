@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from importlib.util import find_spec
-from math import floor, log10
+from math import floor, isclose, log10
 
 import numpy as np
 import pandas as pd
@@ -182,10 +182,20 @@ class Case:
     def _side(self, chance, average):
         return 1 if chance >= (average if self.limit is None else self.limit) else -1
 
-    def _main(self, result):
-        """The detail that pushed most towards the decision that was made."""
+    @staticmethod
+    def _top_features(values):
+        """Compare with the maximum, never with the preceding column or a rounded label."""
+        best = max(values.values())
+        return tuple(sorted((f for f, value in values.items()
+                             if isclose(value, best, rel_tol=1e-9, abs_tol=1e-12)), key=str))
+
+    def _leaders(self, result):
         side = self._side(result.prediction, result.baseline)
-        return max(self.features, key=lambda f: side * result.values[f])
+        return self._top_features({f: side * result.values[f] for f in self.features})
+
+    def _main(self, result):
+        leaders = self._leaders(result)
+        return leaders[0] if len(leaders) == 1 else None
 
     @property
     def decision(self):
@@ -196,14 +206,15 @@ class Case:
 
     @property
     def main_reason(self):
-        """The column that pushed most towards the decision."""
+        """The strongest detail in the decision's direction, or None for a tie."""
         return self._main(self.explanation())
 
     def _ask_again(self, method):
         """The explanation and six repeats: three with numbers changed about 5%, three with other past cases."""
         if method not in self._repeats:
             results = [self.explanation(method)]
-            numbers = [f for f in self.features if f not in self.words and not is_missing(self.row[f].iloc[0])]
+            # Assign the same random change to each named feature after a column reorder.
+            numbers = sorted((f for f in self.features if f not in self.words and not is_missing(self.row[f].iloc[0])), key=str)
             for k in range(3):
                 rng, row = np.random.default_rng(1000 + k), self.row.copy()
                 for f in numbers:
@@ -230,7 +241,8 @@ class Case:
         mains = [self._main(r) for r in results]
         sides = [self._side(r.prediction, r.baseline) for r in results]
         flips = sum(side != sides[0] for side in sides)
-        return results, mains, flips, "too_close" if flips else "steady" if len(set(mains)) == 1 else "shaky"
+        steady = mains[0] is not None and len(set(mains)) == 1
+        return results, mains, flips, "too_close" if flips else "steady" if steady else "shaky"
 
     # Views
 
@@ -408,7 +420,7 @@ class Case:
         """Whether you can say the decision was mainly because of one detail, and stand behind it.
 
         Args:
-            reason: The column to check. Without it, the main reason is checked.
+            reason: The column to check. Without it, the main reason is checked. If several tie for first, there is none.
 
         Returns:
             A :class:`View`. Its ``verdict`` is ``"say"``, ``"care"``, ``"do_not_say"`` or ``"too_close"``.

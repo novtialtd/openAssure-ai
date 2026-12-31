@@ -187,8 +187,9 @@ class Overview:
 
             def ask(i):
                 _, mains, _, result = made[i]._holds_up(self.method)
+                same = mains.count(mains[0]) if mains[0] is not None else 0
                 return {"case": self.index[self.used.index[i]], "chance": self.chances[i], "main_reason": mains[0],
-                        "steady": result == "steady", "result": result, "same_in": f"{mains.count(mains[0])} of {len(mains)}"}
+                        "steady": result == "steady", "result": result, "same_in": f"{same} of {len(mains)}"}
 
             rows = self._each(chosen, ask, f"Checking {len(chosen)} main reasons")
             self._answers[decision] = pd.DataFrame(rows, columns=["case", "chance", "main_reason", "steady", "result", "same_in"])

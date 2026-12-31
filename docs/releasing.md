@@ -12,7 +12,7 @@ same files that were checked to [PyPI](https://pypi.org/project/openassureai/).
 
 ## Each release
 
-1. Update the version in `pyproject.toml`, `README.md`, `VALIDATION.md` and `CHANGELOG.md`.
+1. Update the version in `pyproject.toml`, `VALIDATION.md` and `CHANGELOG.md`.
 2. Merge to `main` and wait for the checks to pass.
 3. Push the tag: `git tag v2.0.0rc21 && git push origin v2.0.0rc21`.
 4. Approve the `pypi` deployment on the workflow's page on GitHub.

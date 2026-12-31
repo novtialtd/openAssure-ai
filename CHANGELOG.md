@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+- Fixed tabular explanations that picked the first column when multiple reasons tied.
+  Claim checks now require a unique leader in all seven tries and a unique largest
+  positive swap effect for “Say it”. Reports and overviews show ties explicitly.
 - New: a documentation site, in `docs`. Every example on it runs when the site is built, so the results shown are real. Its Python API pages describe every public function and class. It is not online yet.
 - Changed: every public function and class has a description in plain words, also shown by `help()`. The main ones list each option.
+- Changed: the README is shorter and starts with `explore`.
 - Changed: the older guides are shorter. The architecture page is gone; what was still current in it is in the other guides.
 
 ## 2.0.0rc21
