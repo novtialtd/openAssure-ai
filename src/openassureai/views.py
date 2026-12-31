@@ -442,7 +442,7 @@ def claim(case, reason, results, mains, without):
                         for t, c, s, m, r in zip(_TRIES, chances, same, mains, results)])
         return (f"<div class='cl'><div class='claim'><p>“{escape(said)}”</p><p class='verd'>{VERDICTS[verdict]}</p><p>{escape(lead)}</p></div>"
                 f"<h3>The reasons</h3><p class='note'>Point at a step, or tap it, to see what it means.</p>{_steps_that_hold(case, results, [*mains, reason])}"
-                f"<h3>The checks</h3>{rows}<details><summary>Evidence for scientists</summary>{proof}"
+                f"<h3>The checks</h3>{rows}<details><summary>See all {tries} tries</summary>{proof}"
                 f"<p class='note'>Reasons: {NAMES[case.method]}, compared with {len(case.used):,} past cases. Numbers were changed at random by about 5%.</p></details>{command}"
                 "<p class='note'>A verdict describes the model, not whether the decision is fair or correct. "
                 "How often “Say it” is right has not been tested yet.</p></div>")
