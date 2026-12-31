@@ -1,15 +1,15 @@
 # Validation
 
-Results for `openassureai` 2.0.0rc19, measured on 30 December 2026.
+Results for `openassureai` 2.0.0rc20, measured on 31 December 2026.
 
 ## On GitHub Actions
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11, 3.12 and 3.13, the `all` packages | 428 passed on each |
-| Windows, Python 3.12, the `all` packages | 428 passed |
-| Ubuntu, Python 3.12, required packages only | 355 passed, 36 skipped |
-| Google Colab's versions, Python 3.13 | All 3 notebooks ran; 380 tests passed, 13 skipped |
+| Ubuntu, Python 3.11, 3.12 and 3.13, the `all` packages | 444 passed on each |
+| Windows, Python 3.12, the `all` packages | 444 passed |
+| Ubuntu, Python 3.12, required packages only | 371 passed, 36 skipped |
+| Google Colab's versions, Python 3.13 | All 3 notebooks ran; 396 tests passed, 13 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
 | Ubuntu, Python 3.12, Captum 0.9.0 | 11 passed |
 | Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
@@ -22,7 +22,7 @@ Results for `openassureai` 2.0.0rc19, measured on 30 December 2026.
 
 | Check | Result |
 | --- | --- |
-| Full suite, run in parts | 428 passed |
+| Full suite, run in parts | 444 passed |
 | Captum tests | 11 passed |
 | Studio in Microsoft Edge: three widths, words and missing values, and large models | Passed |
 
@@ -48,4 +48,5 @@ On Windows, `py -3.12 tools/verify_windows.py` does this in a fresh environment.
 - The notebooks were run with Colab's versions, not on Colab itself.
 - `tools/verify_windows.py` has not been run for this version. Its steps were
   run separately.
+- How often a "Say it" verdict from `check_claim` is right has not been measured.
 - The examples use synthetic data. They do not show accuracy on real cases.

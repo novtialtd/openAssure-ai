@@ -1,4 +1,4 @@
-"""Smoke test of the installed package. Run it outside the source folder: python verify_package.py 2.0.0rc19"""
+"""Smoke test of the installed package. Run it outside the source folder: python verify_package.py 2.0.0rc20"""
 
 from importlib import metadata
 from pathlib import Path
@@ -21,7 +21,9 @@ def main(version):
     x = pd.DataFrame(np.random.default_rng(0).normal(size=(100, 3)), columns=["a", "b", "c"])
     adapter = SklearnAdapter(LogisticRegression().fit(x, x.a > 0))
     assert shap_explain(adapter, x.head(20), x.iloc[[50]], True)[0].summary()[0]["feature"] == "a"
-    assert explore(adapter, x, x.iloc[[50]], target=True).main_reason == "a"
+    case = explore(adapter, x, x.iloc[[50]], target=True, limit=.5)
+    assert case.main_reason == "a" and case.shaky_reasons(plot="steps").result in ("steady", "shaky", "too_close")
+    assert case.check_claim("b").verdict != "say"
     assert explore_all(adapter, x, x.head(20), target=True).relies_on().data["detail"][0] == "a"
     model = TabularBinding("demo", "v1", SklearnAdapter(LogisticRegression().fit(x, (x.a > 0).astype(int))),
                            x.head(20), targets=[1])

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0rc20
 
 - New: `case.check_claim()` checks whether you can say a decision was mainly because of one detail. The verdict is **Say it**, **Say it with care**, **Do not say it** or **Too close to call**, with the checks behind it. Name a detail to check a reason someone else gave. How often "Say it" is right has not been tested yet.
 - Changed: when `case.report()` includes Shaky Reasons, "What moved the score" shows ranked bars, so the steps are drawn once.
