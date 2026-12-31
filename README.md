@@ -4,7 +4,7 @@ An open-source Python library that shows why a model made a decision, and whethe
 
 SHAP and LIME give you reasons. OpenAssure uses them too, then checks whether the main reason holds up before you give it to anyone.
 
-![Studio explaining one prediction from a synthetic fraud model](https://raw.githubusercontent.com/novtialtd/openAssure-ai/main/docs/images/studio.png)
+![Studio showing why a made-up applicant was declined, and that income must not be given as the only reason](https://raw.githubusercontent.com/novtialtd/openAssure-ai/main/docs/images/studio.png)
 
 ## Install
 
@@ -46,7 +46,7 @@ case.report("report.html")       # A page that needs no code to read
 - **Name a plot and you see only that plot.** Each mark shows its value and explains itself when you point at it.
 - **Choose the method:** SHAP, Exact Shapley, LIME, or Integrated Gradients for PyTorch.
 - **Explain a text** with `explore_text`, or **a whole model** with `explore_all`.
-- **Use Studio**, a workspace in your browser that runs on your own computer.
+- **Use Studio**, shown above, to see which decisions need a person to look. It opens in your browser and runs on your own computer.
 
 ## Try it online
 

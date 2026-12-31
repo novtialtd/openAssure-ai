@@ -18,7 +18,7 @@ case.report("short.html", ["why", "shaky_reasons"], title="Why this loan was dec
 
 It starts like this:
 
-![The report on one made-up loan application](images/views.png)
+![The report on one made-up loan application](images/report.png)
 
 The page contains this case's values, so treat it like the data it came from.
 
@@ -47,9 +47,14 @@ serve_studio(decisions=decisions, change=("loan_amount", "other_debts"))
 
 Studio opens in your browser. If it does not, open the link printed in the terminal.
 
+![The list of decisions in Studio, for made-up applicants](images/studio-list.png)
+
 1. **Decisions** shows first the cases that need a person to look, because the decision or its main reason does not hold up. The others are folded below. You can open any case without waiting for the checks.
 2. **Find an applicant** looks through everyone in `new`, not only the cases in the list.
 3. **Open** one to see the decision and whether you can give the reason. Four questions below it open the plots.
+
+   ![One decision in Studio](images/studio.png)
+
 4. **Check someone new** asks for the details of a person who is not in the list, then shows the same page.
 5. **Save a report** saves the page as one file. It holds that person's details, so treat it like the data it came from.
 

@@ -1,19 +1,19 @@
 # Validation
 
-Results for `openassureai` 2.0.0rc21, measured on 31 December 2026.
+Results for `openassureai` 2.0.0rc22, measured on 31 December 2026.
 
 ## On GitHub Actions
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11, 3.12 and 3.13, the `all` packages | 445 passed on each |
-| Windows, Python 3.12, the `all` packages | 445 passed |
-| Ubuntu, Python 3.12, required packages only | 372 passed, 36 skipped |
-| Google Colab's versions, Python 3.13 | All 3 notebooks ran; 397 tests passed, 13 skipped |
+| Ubuntu, Python 3.11, 3.12 and 3.13, the `all` packages | 479 passed on each |
+| Windows, Python 3.12, the `all` packages | 479 passed |
+| Ubuntu, Python 3.12, required packages only | 382 passed, 37 skipped |
+| Google Colab's versions, Python 3.13 | All 3 notebooks ran; 407 tests passed, 14 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
 | Ubuntu, Python 3.12, Captum 0.9.0 | 11 passed |
 | Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
-| Studio in Chromium at 1440, 820 and 390 px | Passed |
+| Studio in Chromium at 1440, 820 and 390 px: the list, one decision, the report and the other tools | Passed |
 | Known vulnerabilities in installed packages | None found in the `all` packages. LightGBM (CVE-2026-92786) and Pillow (CVE-2026-137940), which Captum installs, have problems with no fix released. Each is installed only in its own job |
 | Lint and security scan on `src` | Clean |
 | Built package installed on its own in a fresh environment | Passed |
@@ -22,7 +22,7 @@ Results for `openassureai` 2.0.0rc21, measured on 31 December 2026.
 
 | Check | Result |
 | --- | --- |
-| Full suite, run in parts | 445 passed |
+| Full suite, run in parts | 479 passed |
 | Captum tests | 11 passed |
 | Studio in Microsoft Edge: three widths, words and missing values, and large models | Passed |
 
