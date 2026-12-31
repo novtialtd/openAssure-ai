@@ -20,6 +20,12 @@ from openassureai import SklearnAdapter, DomainConstraints
 from openassureai.binding import TabularBinding
 from openassureai.studio import create_studio
 
+def go(page, name):
+    """Open one of the pages under More tools."""
+    page.click('[data-page="tools"]')
+    page.click(f'[data-tool="{name}"]')
+
+
 r = np.random.default_rng(1)
 n = 300
 J = ["driver", "nurse", 'sales, "retail"']
@@ -81,10 +87,8 @@ with sync_playwright() as p:
         lambda q: sent.append(json.loads(q.post_data)) if q.method == "POST" else None,
     )
     R = pg.locator("#result")
-    pg.goto("http://127.0.0.1:8791/studio")
-    pg.fill("#secret", t)
-    pg.click("#auth button")
-    pg.click('[data-page="case"]')
+    pg.goto(f"http://127.0.0.1:8791/studio#{t}")
+    go(pg, "case")
     job = pg.locator("#fields select")
     age = pg.locator("#fields input").nth(1)
     assert job.locator("option").all_text_contents() == ["", *J, "Not known"]
@@ -103,13 +107,13 @@ with sync_playwright() as p:
     pg.click("#run")
     expect(R).to_contain_text("Prediction breakdown")
     assert sent[-1]["values"]["job"] is None
-    pg.click('[data-page="what"]')
+    go(pg, "what")
     job.select_option(label="driver")
     pg.click("#run")
     expect(R).to_contain_text("Option 1")
     txt = R.inner_text()
     assert "Unavailable" not in txt and "driver → " in txt, txt
-    pg.click('[data-page="global"]')
+    go(pg, "global")
     for bad, msg in (
         (',"nurse",\n1,nurse,3', "Row 2: age is empty"),
         (',"nurse",4\n1,pilot,3', "Row 3: job does not accept"),
@@ -131,7 +135,7 @@ with sync_playwright() as p:
     pg.fill("#itemTitle", "words")
     pg.click("#archive")
     expect(R).to_contain_text("Saved to My library")
-    pg.click('[data-page="library"]')
+    go(pg, "library")
     pg.click("#overview .tile")
     pg.click("#reuse")
     assert pg.input_value("#csv").split("\n")[1:] == [
@@ -140,7 +144,7 @@ with sync_playwright() as p:
         "900,,50",
     ], pg.input_value("#csv")
     for page in ("global", "bench", "cohorts"):
-        pg.click(f'[data-page="{page}"]')
+        go(pg, page)
         expect(pg.locator("#sample")).to_have_text("Fill with made-up rows")
         pg.click("#sample")
         made = [line.split(",") for line in pg.input_value("#csv").split("\n")[1:]]
@@ -149,7 +153,7 @@ with sync_playwright() as p:
             assert 1000 < float(row[0]) < 5000 and 20 <= int(row[-1 if page != "cohorts" else -3]) < 65, row
         pg.click("#run")
         expect(pg.locator("#export")).to_be_visible(timeout=30000)
-    pg.click('[data-page="case"]')
+    go(pg, "case")
     expect(pg.locator("#sample")).to_have_text("Fill with typical values")
     pg.click("#sample")
     assert job.input_value() != ""

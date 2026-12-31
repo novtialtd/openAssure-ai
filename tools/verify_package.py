@@ -33,7 +33,7 @@ def main(version):
     client = TestClient(create_studio([model], token=token))
     page = client.get("/studio")
     assert page.status_code == 200 and "OpenAssure AI" in page.text
-    for asset in ("/studio/main.js", "/studio/main.css"):
+    for asset in ("/studio/main.js", "/studio/decisions.js", "/studio/main.css", "/studio/plots.css"):
         assert client.get(asset).status_code == 200, asset
     answer = client.post("/v1/models/demo/v1/explain", headers={"Authorization": f"Bearer {token}"},
                          json={"values": {"a": 1, "b": 0, "c": 0}, "target": 1, "method": "exact"})

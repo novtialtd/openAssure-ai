@@ -478,6 +478,7 @@ def claim(case, reason, results, mains, without):
     passed = checks["comes_first"] + checks["drives_score"]
     verdict = "too_close" if not all(same) else "do_not_say" if not checks["points_this_way"] else ("do_not_say", "care", "say")[passed]
     others = [f for f in pd.Series(mains).value_counts().index if f != reason]
+    also = case.labels[others[0] if others else rival] if verdict == "care" and reason is not None else None
     if verdict == "too_close":
         lead = f"Do not give a reason yet. The decision itself changed when we asked again, so a person should review this {case.noun}."
     elif reason is None:
@@ -488,7 +489,7 @@ def claim(case, reason, results, mains, without):
     elif verdict == "say":
         lead = f"You can give {name} as the main reason."
     elif verdict == "care":
-        lead = f"Do not give {name} as the only reason. Name {case.labels[others[0] if others else rival]} as well."
+        lead = f"Do not give {name} as the only reason. Name {also} as well."
     elif tied_impact:
         lead = f"Do not give {name} as the main reason. Several details had the same effect on the score."
     else:
@@ -496,7 +497,7 @@ def claim(case, reason, results, mains, without):
         lead += ("It pushed towards the opposite decision." if side * results[0].values[reason] < 0 else f"{case.labels[rival]} matters more.")
     said = f"{case.decision} mainly because of {name}." if reason is not None else f"{case.decision} for one main reason."
 
-    def body(code):
+    def proof(command=""):
         low, high = 100 * min(chances), 100 * max(chances)
         rows = _check("Is the decision the same?", all(same), _count_dots(same),
                       f"A filled dot is a try that also gave: {case.decision}. The chance ranged from {low:.0f}% to {high:.0f}%, and the limit is {_limit(case)}.")
@@ -514,26 +515,31 @@ def claim(case, reason, results, mains, without):
                          " Several details had the same effect." if tied_impact else
                          " It did not help this decision." if lost[reason] <= 0 else f" {case.labels[rival]} mattered more.")
             rows += _check("Does it really drive the score?", checks["drives_score"], f"<div class='aw'>{bars}</div>", text)
-        given = "" if reason == mains[0] else repr(reason)
-        command = f"<p class='cmd'>In code: <code>case.check_claim({escape(given, quote=False)})</code></p>" if code else ""
         headings = ["Try", "Chance", "First reason"]
         if reason is not None:
             headings.append(f"{escape(name)}, points")
-        proof = _table(headings, [
+        table = _table(headings, [
             [t, f"{100 * c:.1f}%", escape(_leading_names(case, r)) if s else "The decision changed"] +
             ([f"{100 * r.values[reason]:.1f}"] if reason is not None else [])
             for t, c, s, r in zip(_TRIES, chances, same, results)])
-        return (f"<div class='cl'><div class='claim'><p>“{escape(said)}”</p><p class='verd'>{VERDICTS[verdict]}</p><p>{escape(lead)}</p></div>"
-                f"<h3>The reasons</h3><p class='note'>Point at a step, or tap it, to see what it means.</p>{_steps_that_hold(case, results, [*mains, reason])}"
-                f"<h3>The checks</h3>{rows}<details><summary>See all {tries} tries</summary>{proof}"
+        return (f"{rows}<details><summary>See all {tries} tries</summary>{table}"
                 f"<p class='note'>Reasons: {NAMES[case.method]}, compared with {len(case.used):,} past cases. Numbers were changed at random by about 5%.</p></details>{command}"
                 "<p class='note'>A verdict describes the model, not whether the decision is fair or correct. "
-                "How often “Say it” is right has not been tested yet.</p></div>")
+                "How often “Say it” is right has not been tested yet.</p>")
+
+    def body(code):
+        given = "" if reason == mains[0] else repr(reason)
+        command = f"<p class='cmd'>In code: <code>case.check_claim({escape(given, quote=False)})</code></p>" if code else ""
+        return (f"<div class='cl'><div class='claim'><p>“{escape(said)}”</p><p class='verd'>{VERDICTS[verdict]}</p><p>{escape(lead)}</p></div>"
+                f"<h3>The reasons</h3><p class='note'>Point at a step, or tap it, to see what it means.</p>{_steps_that_hold(case, results, [*mains, reason])}"
+                f"<h3>The checks</h3>{proof(command)}</div>")
 
     data = pd.DataFrame([{"try": i, "what_changed": t, "chance": c, "same_decision": s, "first_reason": m, "contribution": r.values.get(reason)}
                          for i, (t, c, s, m, r) in enumerate(zip(_TRIES, chances, same, mains, results), 1)])
     view = View("check_claim", "Can you say this, and stand behind it?", f"“{said}” {VERDICTS[verdict]}. {lead}", body, data)
     view.verdict, view.reason, view.checks, view.without = verdict, reason, checks, dict(without)
+    # Studio shows these parts in different places.
+    view._said, view._lead, view._also, view._proof = said, lead, also, proof
     return view
 
 
@@ -613,7 +619,9 @@ def _end(values, i):
     return show(round(float(values[i]), 2 - int(np.floor(np.log10(wide)))))
 
 
-def _tag(text, x, y, under=False, away=False):
+def _tag(text, x, y, under=False, away=False, beside=False):
+    if beside:
+        return f"<span class='at {'west' if x > 50 else 'east'}' style='left:{x:.2f}%;top:{y:.2f}%'>{escape(text)}</span>"
     under = y < 14 or (under and y <= 86)
     kind = "at" + (" bl" if under else "") + (" end" if (x > 80 if not away else x > 50) else " start" if (x < 20 or away) else "")
     return f"<span class='{kind}' style='left:{x:.2f}%;top:{y:.2f}%'>{escape(text)}</span>"
@@ -647,7 +655,7 @@ def _map(case, a, b, found, grid):
     if found[b]:
         t = fy(found[b]["value"])
         lines += f"<line x1='{x:.2f}' y1='{y:.2f}' x2='{x:.2f}' y2='{t:.2f}'></line>"
-        marks += _dot("tp " + ("d" if t > y else "u"), x, t, _flip_text(case, b, found)) + _tag(show(found[b]["value"]), x, t, under=t > y)
+        marks += _dot("tp " + ("d" if t > y else "u"), x, t, _flip_text(case, b, found)) + _tag(show(found[b]["value"]), x, t, under=t > y, beside=t < 14 if t < y else t > 86)
     me = (f"This {case.noun} now: {case.labels[a]} {show(case.row[a].iloc[0])}, {case.labels[b]} {show(case.row[b].iloc[0])}. "
           f"The chance is {100 * case.chance:.1f}%, and the limit is {_limit(case)}.")
     # Each name goes in the corner that has the most of its own colour, away from the marks.
@@ -841,10 +849,10 @@ CSS = (".oa{--o:#d0582b;--b:#2a6fc4;--k:#17253b;--m:#526477;--l:#dce4ed;color-sc
        ".oa .cut p i{width:calc(var(--w)*(100% - 230px))}.oa .duo em{font-style:normal;white-space:nowrap}.oa .res{margin:24px 0 0;font-size:17px}.oa .key{margin:20px 0 0;color:var(--m);font-size:14px}.oa .key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}.oa .key .dn{margin-left:18px}"
        ".oa .slope{display:grid;grid-template-columns:minmax(0,210px) minmax(44px,1fr) minmax(0,210px);gap:0 14px;margin-top:22px;align-items:end}.oa .slope h4{margin:0 0 6px}.oa .slope ol{list-style:none;margin:0;padding:0}.oa .slope li{height:48px;margin:0;display:flex;align-items:center;line-height:1.25;overflow-wrap:anywhere}.oa .slope .col:first-child li{justify-content:flex-end}.oa .slope .col:first-child{text-align:right}"
        ".oa .slope svg{width:100%}.oa .slope line{stroke:#7b8a9b;stroke-width:3;vector-effect:non-scaling-stroke}.oa .slope line.x{stroke:var(--o)}"
-       ".oa .plot{margin:22px 0}.oa .map{position:relative;height:380px;background:#e2edf9;overflow:hidden}.oa .map svg{position:absolute;inset:0;width:100%;height:100%;fill:#fbe8df}.oa .arrows line,.oa .arrows polyline{stroke:var(--k);stroke-width:2;fill:none;vector-effect:non-scaling-stroke}.oa .arrows polyline{stroke-width:3}.oa .over{position:absolute;left:0;right:0;top:0;background:#fbe8df;border-bottom:2px dashed #7b8a9b}"
+       ".oa .plot{margin:22px 0}.oa .map{position:relative;height:380px;background:#e2edf9}.oa .map svg{position:absolute;inset:0;width:100%;height:100%;fill:#fbe8df}.oa .arrows line,.oa .arrows polyline{stroke:var(--k);stroke-width:2;fill:none;vector-effect:non-scaling-stroke}.oa .arrows polyline{stroke-width:3}.oa .over{position:absolute;left:0;right:0;top:0;background:#fbe8df;border-bottom:2px dashed #7b8a9b}"
        ".oa .zone,.oa .at,.oa .tp,.oa .me{position:absolute}.oa .zone{font-size:18px;max-width:46%}.oa .zone.tl,.oa .zone.tr{top:6%}.oa .zone.bl,.oa .zone.br{bottom:6%}.oa .zone.tl,.oa .zone.bl{left:4%}.oa .zone.tr,.oa .zone.br{right:4%;text-align:right}.oa .yl,.oa .xl{color:var(--m);font-size:14px}.oa .yl{display:block;margin-bottom:6px}.oa .xl{display:flex;justify-content:space-between;gap:12px;margin-top:6px}"
        ".oa .me{width:18px;height:18px;border-radius:50%;background:var(--k);margin:-9px}.oa .ring{background:#fff;border:4px solid var(--k)}.oa .tp{width:0;height:0;border:8px solid transparent}.oa .tp.l{border-right:12px solid var(--k);border-left:0;margin:-8px 0 0 -2px}.oa .tp.r{border-left:12px solid var(--k);border-right:0;margin:-8px 0 0 -10px}.oa .tp.d{border-top:12px solid var(--k);border-bottom:0;margin:-10px 0 0 -8px}.oa .tp.u{border-bottom:12px solid var(--k);border-top:0;margin:-2px 0 0 -8px}"
-       ".oa .at{font-weight:600;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 0 5px #fff;white-space:nowrap;transform:translate(-50%,-36px)}.oa .at.bl{transform:translate(-50%,10px)}.oa .at.end{transform:translate(calc(-100% + 12px),-38px)}.oa .at.end.bl{transform:translate(calc(-100% + 12px),10px)}.oa .at.start{transform:translate(-8px,-38px)}.oa .at.start.bl{transform:translate(-8px,10px)}"
+       ".oa .at{font-weight:600;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 0 5px #fff;white-space:nowrap;transform:translate(-50%,-36px)}.oa .at.bl{transform:translate(-50%,10px)}.oa .at.end{transform:translate(calc(-100% + 12px),-38px)}.oa .at.end.bl{transform:translate(calc(-100% + 12px),10px)}.oa .at.start{transform:translate(-8px,-38px)}.oa .at.start.bl{transform:translate(-8px,10px)}.oa .at.west{transform:translate(calc(-100% - 14px),-50%)}.oa .at.east{transform:translate(14px,-50%)}"
        ".oa .say{font-size:25px;line-height:1.9;margin:16px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}.oa .say span,.oa .say del{padding:4px 5px;border-radius:5px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.oa .say del{text-decoration-thickness:3px;color:var(--m);background:#edf0f4}.oa .by{font-size:15px;font-weight:400;color:var(--m);margin:16px 0 -12px}.oa .big{font-size:26px;line-height:1.3;font-weight:600;margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}"
        ".oa .sh{background:#fff;border:2px solid var(--k)}.oa .tr .sh{border-left:0}.oa .tr .all{border-left:2px solid var(--k)}.oa .ks span{display:inline-block;margin-right:18px}.oa .ks u{display:inline-block;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #8a5a00;margin-right:6px}.oa .ks .wd{background:#7b8a9b;box-shadow:none}.oa .ramp i{width:120px;margin:0 8px;background:linear-gradient(90deg,rgb(150,190,235),rgb(12,40,84))}.oa .sw{--c:0px}.oa .sw .st{min-height:90px;grid-template-columns:var(--a) 1fr}.oa .sw .tr{height:86px;border-bottom:1px solid #eef2f6}.oa .sw em{top:50%;width:6px;height:6px;margin:-3px;opacity:.85}.oa .sw em.no{background:#fff;box-shadow:inset 0 0 0 1.5px #8a5a00}.oa .sw em.wd{background:#7b8a9b}.oa .sw s{position:absolute;top:0;bottom:0;border-left:1px solid #7b8a9b}.oa .sw .ax{min-height:28px}.oa .sw .ax .tr{height:24px;border:0}.oa .zero{position:absolute;transform:translateX(-50%)}"
        ".oa .wf{--a:165px;--c:46px;margin-top:14px;padding-top:26px}.oa .wf .st{min-height:36px}.oa .wf .st b{font-size:14px;line-height:1.25}.oa .wf .st small{font-size:13px}.oa .wf .tr{height:20px;z-index:0}.oa .wf .v{font-size:14px;font-weight:600;padding-left:8px;white-space:nowrap}.oa .wf .lim span{font-size:13px}"

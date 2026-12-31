@@ -11,17 +11,22 @@ import time
 from playwright.sync_api import sync_playwright, expect
 
 
+def go(page, name):
+    """Open one of the pages under More tools."""
+    page.click('[data-page="tools"]')
+    page.click(f'[data-tool="{name}"]')
+
+
 def check(browser, url, token, width, dest):
     page = browser.new_page(viewport={"width": width, "height": 960})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(7000)
     page.goto(url + "/studio")
-    page.fill("#secret", "invalid")
-    page.click("#auth button")
-    expect(page.locator("#error")).to_be_visible()
-    page.fill("#secret", token)
-    page.click("#auth button")
+    expect(page.locator("#closed")).to_be_visible()  # The address alone does not open it.
+    page.goto(url + "/studio#invalid")
+    expect(page.locator("#closed")).to_be_visible()
+    page.goto(f"{url}/studio#{token}")
     expect(page.locator("aside .brand")).to_be_visible()
     assert page.evaluate(
         """() => {
@@ -32,13 +37,16 @@ def check(browser, url, token, width, dest):
             return brand.scrollWidth <= brand.clientWidth && box.height < 40;
         }"""
     ), "Sidebar brand wraps or overflows"
+    expect(page.locator("#decisionsLink")).to_be_hidden()
+    go(page, "case")
     page.click("#sample")
     page.click("#run")
     expect(page.locator("#result")).to_contain_text("Ranking diagnostics")
     expect(page.locator("#result")).to_contain_text("Pair interactions")
     assert page.locator("figure svg circle").count() == 3
     assert page.locator("figure svg line").count() == 3
-    assert not page.evaluate("localStorage.length + sessionStorage.length")
+    # The browser keeps the secret of the link and nothing about the cases.
+    assert page.evaluate("[Object.entries(localStorage), sessionStorage.length]") == [[["openassure-studio", token]], 0]
     if dest:
         page.screenshot(path=dest / f"case-{width}.png", full_page=True)
     with page.expect_download() as download:
@@ -46,19 +54,17 @@ def check(browser, url, token, width, dest):
     report = json.loads(download.value.path().read_text())
     assert report["model"] == "synthetic-fraud" and token not in json.dumps(report)
     assert 0 < report["result"]["model"]["prediction"] < 1
-    page.click('[data-page="bench"]')
+    go(page, "bench")
     page.click("#sample")
     page.click("#run")
     expect(page.locator("#result")).to_contain_text("Ranking benchmark",timeout=30000)
     expect(page.locator("#result")).to_contain_text("6/6")
-    page.click('[data-page="home"]')
-    expect(page.locator("#overview")).to_contain_text("Operational snapshot")
-    page.click('[data-page="cohorts"]')
+    go(page, "cohorts")
     page.click("#sample")
     page.click("#run")
     expect(page.locator("#result")).to_contain_text("Selection gap")
     expect(page.locator("#result")).to_contain_text("North")
-    page.click('[data-page="case"]')
+    go(page, "case")
     page.click("#sample")
     page.click("#run")
     page.click("#pairs")
@@ -70,7 +76,7 @@ def check(browser, url, token, width, dest):
     page.click("#dismiss")
     for mode in ("case", "global"):
         if mode == "global":
-            page.click('[data-page="global"]')
+            go(page, "global")
             page.click("#sample")
             page.click("#run")
         else:
@@ -79,25 +85,25 @@ def check(browser, url, token, width, dest):
         page.fill("#itemNote", "<img> private text")
         page.click("#archive")
         expect(page.locator("#result")).to_contain_text("Saved to My library")
-        page.click('[data-page="library"]')
+        go(page, "library")
         page.click("#overview .tile")
         expect(page.locator("#overview")).to_contain_text("<img> private text")
         page.click("#reuse")
         page.click("#run")
         expect(page.locator("#export")).to_be_visible()
-        page.click('[data-page="library"]')
+        go(page, "library")
         page.click("#overview .tile")
         page.once("dialog", lambda prompt: prompt.accept())
         page.click("#remove")
         expect(page.locator("#overview")).to_contain_text("Saved work · 0")
-    page.click('[data-page="case"]')
+    go(page, "case")
     page.click("#sample")
     for name, heading in [
         ("compare", "Version comparison"),
         ("what", "Option 1"),
         ("global", "Permutation sensitivity"),
     ]:
-        page.click(f'[data-page="{name}"]')
+        go(page, name)
         if name == "global":
             page.fill("#csv", "amount_z,velocity_z,device_risk_z\n1,,2\n1,2,3")
             page.click("#run")
@@ -111,18 +117,19 @@ def check(browser, url, token, width, dest):
     page.select_option("#model", "2")
     expect(page.locator("#run")).to_be_disabled()
     expect(page.locator("#export")).to_be_hidden()
-    page.click('[data-page="case"]')
+    go(page, "case")
     page.click("#sample")
     page.click("#run")
     expect(page.locator("#result")).to_contain_text("native")
     page.fill("#fields input:first-of-type >> nth=0", "0.25")
     expect(page.locator("#export")).to_be_hidden()
-    page.click('[data-page="models"]')
+    go(page, "models")
     expect(page.locator("#overview")).to_contain_text("synthetic-insurance")
     expect(page.locator("#monitorLink")).to_be_hidden()
     expect(page.locator("#controlLink")).to_be_hidden()
-    page.click("#exit")
-    expect(page.locator("#login")).to_be_visible()
+    expect(page.locator("#exit")).to_be_hidden()  # Nobody signs in, so nobody signs out.
+    page.evaluate("token = 'old'; connect()")  # As after Studio starts again.
+    expect(page.locator("#closed")).to_be_visible()
     assert "synthetic-fraud" not in page.locator("body").text_content()
     assert not errors, errors
     page.close()
@@ -174,6 +181,7 @@ def main():
                     str(port),
                     "--studio-db",
                     str(Path(tmp) / "studio.sqlite"),
+                    "--no-browser",
                 ],
                 env=env,
                 stdout=log,
@@ -189,7 +197,7 @@ def main():
                     time.sleep(0.1)
                 else:
                     raise TimeoutError("Demo did not start")
-                token = text.split("Access token: ")[1].splitlines()[0]
+                token = text.split("/studio#")[1].splitlines()[0]
                 with sync_playwright() as p:
                     browser = p.chromium.launch(
                         executable_path=os.getenv("STUDIO_CHROMIUM")

@@ -1,6 +1,6 @@
 """Local, single-user Studio over models registered in trusted Python code.
 
-One token and one user. Accounts, tenants, reviews, approvals and signed
+One user and no sign-in: Studio opens from a private link. Accounts, tenants, reviews, approvals and signed
 evidence belong to the commercial package. Bind to loopback only.
 """
 from __future__ import annotations
@@ -11,8 +11,14 @@ import hmac
 from importlib.resources import files
 import logging
 import re
+import os
 import secrets
+import socket
 import sqlite3
+import sys
+import threading
+import time
+import webbrowser
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -20,6 +26,8 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ..binding import TabularBinding
+from ..views import CSS
+from .decisions import Decisions, install_decisions
 from .web import Counterfactual, Explain, Global, Metrics, _Boundary
 from .workspace import install_workspace
 
@@ -35,23 +43,33 @@ class LocalUser:
     scopes: frozenset = frozenset({"read", "explain", "ingest"})
 
 
-def install_assets(app):
-    """Serve the Studio page, script and stylesheet."""
+def install_assets(app, *, local=False):
+    """Serve the Studio page, script and stylesheet. A local Studio has no sign-in form."""
     def add(route, name, media):
         def asset():
             content = files("openassureai.studio").joinpath("ui", name).read_bytes()
+            if local and name == "studio.html":
+                content = content.replace(b"<title>", b'<meta name="openassure-local" content="yes"><title>', 1)
+                content = content.replace(b'<section id="login"', b'<section hidden id="login"', 1)
             return Response(content, media_type=media, headers={"Content-Security-Policy": _POLICY})
         app.get(route, include_in_schema=False)(asset)
     add("/studio", "studio.html", "text/html")
     add("/studio/main.js", "studio.js", "application/javascript")
+    add("/studio/decisions.js", "decisions.js", "application/javascript")
     add("/studio/main.css", "studio.css", "text/css")
 
+    def plots():
+        return Response(CSS, media_type="text/css", headers={"Content-Security-Policy": _POLICY})
+    app.get("/studio/plots.css", include_in_schema=False)(plots)
 
-def create_studio(models, *, token, studio_path=None, max_body=1024*1024, max_inflight=4):
+
+def create_studio(models=(), *, token, decisions=None, change=(), studio_path=None, max_body=1024*1024, max_inflight=16):
     """Build the app. `models` is an iterable of trusted TabularBinding objects.
 
+    Pass `decisions`, made with `explore_all`, to list the cases and open each one.
     Pass `studio_path` to keep saved cases and datasets in a private SQLite file.
     """
+    models = list(models)
     registry = {}
     for model in models:
         if not isinstance(model, TabularBinding):
@@ -61,6 +79,14 @@ def create_studio(models, *, token, studio_path=None, max_body=1024*1024, max_in
         registry[model.model_id, model.version] = model
     if not isinstance(token, str) or not 32 <= len(token) <= 512 or not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
         raise ValueError("Use a randomly generated ASCII bearer secret of 32–512 characters")
+    if decisions is not None:
+        decisions = Decisions(decisions, models, change)
+        if not registry:
+            # The other tools can then use the same model.
+            registry[decisions.form.model_id, decisions.form.version] = decisions.form
+            decisions.covered.append([decisions.form.model_id, decisions.form.version])
+    elif change:
+        raise ValueError("change needs decisions")
     expected = hashlib.sha256(token.encode()).digest()
     user = LocalUser()
     app = FastAPI(title="OpenAssure AI Studio", docs_url=None, redoc_url=None, openapi_url=None)
@@ -111,7 +137,8 @@ def create_studio(models, *, token, studio_path=None, max_body=1024*1024, max_in
     @app.get("/v1/control/overview")
     def overview(p=access):
         return {"edition": "community", "tenant": p.tenant, "principal": p.principal, "scopes": sorted(p.scopes),
-                "models": [m.describe() for _, m in sorted(registry.items())]}
+                "models": [m.describe() for _, m in sorted(registry.items())],
+                **({"decisions": decisions.describe()} if decisions else {})}
 
     @app.post("/v1/models/{model_id}/{version}/explain")
     def explain(model_id: str, version: str, body: Explain, request: Request, p=access):
@@ -126,14 +153,45 @@ def create_studio(models, *, token, studio_path=None, max_body=1024*1024, max_in
         return binding(p.tenant, model_id, version).counterfactual(**body.model_dump())
 
     install_workspace(app, binding, log, studio_path, access, access, access)
-    install_assets(app)
+    if decisions:
+        install_decisions(app, decisions, access)
+    install_assets(app, local=True)
     return app
 
 
-def serve_studio(models, *, port=8000, token=None, studio_path=None):
-    """Run Studio on this computer only and print the address and access token."""
+def _open_when_ready(port, link):
+    """Open the browser once Studio answers. A computer without a screen has only the printed link."""
+    if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return
+    for _ in range(300):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        except OSError:
+            time.sleep(.1)
+        else:
+            webbrowser.open(link)
+            return
+
+
+def serve_studio(models=(), *, decisions=None, change=(), port=8000, token=None, studio_path=None, open_browser=True):
+    """Run Studio on this computer only and open it in the browser.
+
+    It also prints the link. Only the link opens Studio, so other people on the same computer cannot see your data.
+
+    Args:
+        models: :class:`TabularBinding` objects, for the pages under **More tools**.
+        decisions: The cases to list, from :func:`explore_all` with a ``limit``.
+        change: The columns that can really change, for "What would flip the decision?".
+        port: The port on this computer.
+        token: The secret at the end of the link. Without it, a new one is made at each start.
+        studio_path: A file that keeps saved work. Without it, nothing is saved.
+        open_browser: Whether to open the browser. The link is printed either way.
+    """
     import uvicorn
     token = token or secrets.token_urlsafe(32)
-    app = create_studio(models, token=token, studio_path=studio_path)
-    print(f"OpenAssure AI Studio: http://127.0.0.1:{port}/studio\nAccess token: {token}", flush=True)
+    app = create_studio(models, token=token, decisions=decisions, change=change, studio_path=studio_path)
+    link = f"http://127.0.0.1:{port}/studio#{token}"
+    print(f"OpenAssure AI Studio: {link}", flush=True)
+    if open_browser:
+        threading.Thread(target=_open_when_ready, args=(port, link), daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=port, access_log=False)

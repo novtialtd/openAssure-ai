@@ -32,20 +32,25 @@ Studio is a workspace in your browser. It runs on your own computer, for one per
 pip install "openassureai[studio,shap]"
 ```
 
-Register your fitted model, then start it. This uses the model from the [Quick Start](quick_start.md):
+Give it the cases to list. This uses the model and the new applicants from the [Quick Start](quick_start.md):
 
 ```python
-from openassureai import SklearnAdapter
-from openassureai.binding import TabularBinding
+from openassureai import explore_all
 from openassureai.studio import serve_studio
 
-binding = TabularBinding("loan-model", "v1", SklearnAdapter(model),
-                         past.sample(200, random_state=0), targets=["missed"])
-serve_studio([binding])
+decisions = explore_all(model, past, new, target="missed", limit=0.30, outcome="missed payments",
+                        noun="applicant", above="Declined", below="Approved", name="loan model")
+serve_studio(decisions=decisions, change=("loan_amount", "other_debts"))
 ```
 
-Open http://127.0.0.1:8000/studio and paste the access token printed in the terminal.
+`change` names the details that can really change, for the part on what would flip the decision.
 
-![Studio explaining one prediction from a made-up fraud model](images/studio.png)
+Studio opens in your browser. If it does not, open the link printed in the terminal.
 
-In Studio you can explain cases, compare versions, look for changes that give another result, rank the details and compare groups. [Set up Studio](studio.md) covers words, missing values, saved work and safety.
+1. **Decisions** shows first the cases that need a person to look, because the decision or its main reason does not hold up. The others are folded below. You can open any case without waiting for the checks.
+2. **Find an applicant** looks through everyone in `new`, not only the cases in the list.
+3. **Open** one to see the decision and whether you can give the reason. Four questions below it open the plots.
+4. **Check someone new** asks for the details of a person who is not in the list, then shows the same page.
+5. **Save a report** saves the page as one file. It holds that person's details, so treat it like the data it came from.
+
+**More tools** holds the pages for looking at the whole model. [Set up Studio](studio.md) covers them, with words, missing values, saved work and safety.

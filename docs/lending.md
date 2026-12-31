@@ -65,23 +65,14 @@ python -m pip install ".[studio,shap]"
 python examples/lending.py --studio
 ```
 
-Open http://127.0.0.1:8000/studio and paste the access token printed in the terminal.
-Choose **Prediction** and enter the applicant from step 2:
+Studio opens in your browser. If it does not, open the link printed in the terminal.
 
-| Input | Value | Input | Value |
-|---|---|---|---|
-| `loan_amount` | 27000 | `years_with_bank` | 1.8 |
-| `term_months` | 48 | `late_payments` | 0 |
-| `monthly_income` | 1780 | `recent_applications` | 1 |
-| `debt_payments` | 700 | `employment` | salaried |
-| `savings` | 900 | `purpose` | debt consolidation |
-| `years_in_job` | 8.9 | `home` | own |
+**Decisions** lists 200 of the 1,000 new applicants, picked at random. Applicant 28 from step 2 is not one of them, but
+**Find an applicant** covers everyone: type 28 and press Enter.
 
-**Fill with typical values** enters an ordinary applicant instead: the middle number, or the most common word, for each input.
-For step 4, choose **What-if simulator**, set **Direction** to `decrease` and
-**Probability threshold** to 0.3. The score and the reasons are the
-same there, because Studio compares with the same 200 past applicants. It searches separately,
-so it can suggest different changes.
+The verdict is **Say it with care**: name the loan amount as well as the monthly income. Studio compares with a
+different 200 past applicants, so its numbers differ slightly from step 2. Under **What would flip the decision?** it changes only the
+loan amount and the payments on other debts.
 
 ## Use your own model
 

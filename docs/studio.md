@@ -1,11 +1,20 @@
 # Set up Studio
 
-Studio runs on your computer for one user. It explains cases, compares versions, searches
-for alternatives, ranks features, benchmarks explanations and compares groups.
+Studio runs on your computer for one user. [Reports and Studio](reports_and_studio.md) shows its main path: a list
+of decisions, a page for each one and a report. This page covers the settings.
 
-## Use your own models
+## The list of decisions
 
-Register fitted models in Python, then start Studio.
+`serve_studio(decisions=...)` takes the result of `explore_all`, which needs a `limit`. It lists up to 200 cases, or
+as many as `max_cases` says, up to 500. Checking each one can take a few seconds, so the
+verdicts fill in while you work. The checks start again each time Studio starts.
+
+Without `decisions`, Studio opens on **More tools**.
+
+## More tools
+
+These pages compare versions, rank details over many cases, measure how well an explanation follows the model and
+compare groups. With `decisions` alone, they use the same model. To add others, or to choose the settings, register the models:
 
 ```python
 from openassureai import SklearnAdapter
@@ -16,7 +25,7 @@ model = TabularBinding(
     "credit-risk", "v1", SklearnAdapter(fitted_classifier), background_rows,
     targets=[1],
 )
-serve_studio([model], studio_path="studio.sqlite")
+serve_studio([model], decisions=decisions, studio_path="studio.sqlite")
 ```
 
 `background_rows` is a DataFrame of 1 to 200 past cases, and all of them are used. From a larger
@@ -24,12 +33,12 @@ table, pick them at random with `table.sample(200, random_state=0)`, because the
 sorted table would skew every explanation. Models with up to 8
 columns use the exact method. Larger ones, up to 100 columns, use SHAP, which needs
 the `shap` extra. To choose yourself, pass `methods`, for example
-`methods=("shap", "lime")`. LIME is for classifiers only. Pass `constraints` to enable the
-what-if simulator. Studio never loads uploaded model files.
+`methods=("shap", "lime")`. LIME is for classifiers only. Pass `constraints` to enable
+**What if?**, which is listed when a model is not the one in the list of decisions. Studio never loads uploaded model files.
 
 ## Words and missing values
 
-Columns can hold words, such as a job title. The model then accepts the words found in
+This applies to registered models. Columns can hold words, such as a job title. The model then accepts the words found in
 `background_rows`. Add others with `categories={"job": ["pilot"]}`. A pandas `category`
 column brings its own full list. A word that is not registered is refused.
 

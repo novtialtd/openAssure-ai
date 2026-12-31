@@ -91,6 +91,21 @@ def test_invalid_setup():
         create_studio([object()], token=TOKEN)
 
 
+def test_studio_opens_from_its_link(app, monkeypatch, capsys):
+    page = call(app, "GET", "/studio", token=None).text
+    assert 'name="openassure-local"' in page and '<section hidden id="login"' in page
+    from openassureai.studio import app as module
+    import uvicorn
+    opened = []
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: None)
+    monkeypatch.setattr(module, "_open_when_ready", lambda port, link: opened.append(link))
+    module.serve_studio([binding()], token=TOKEN)
+    link = f"http://127.0.0.1:8000/studio#{TOKEN}"
+    assert link in capsys.readouterr().out and opened == [link]
+    module.serve_studio([binding()], token=TOKEN, open_browser=False)
+    assert opened == [link]
+
+
 def test_assets_have_policy(app):
     page = call(app, "GET", "/studio", token=None)
     assert page.status_code == 200 and "OpenAssure AI" in page.text

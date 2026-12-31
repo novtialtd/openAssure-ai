@@ -171,8 +171,7 @@ class Case:
                 try:
                     self.explanation(method, max_seconds=_SECONDS_FOR_EXACT)
                 except TooSlow:
-                    self._skipped[method] = 'Exact Shapley was left out because it is slow for this model. ' \
-                                            'To wait for it, use method="exact".'
+                    self._skipped[method] = "Exact Shapley was left out because it is slow for this model."
                     continue
                 found.append(method)
         return found
@@ -259,7 +258,7 @@ class Case:
         methods = [method] if method else [self.method] if plot else self._available()
         for m in methods:
             self.explanation(m)
-        notes = [] if method or plot else list(self._skipped.values())
+        notes = [] if method or plot else [f'{text} To wait for it, use method="{m}".' for m, text in self._skipped.items()]
         if not (method or plot) and self.is_network and not captum_available():
             notes.append(ADD_CAPTUM)
         return views.why(self, methods, plot, notes)

@@ -1,7 +1,7 @@
 """Explain, test and report one loan decision. Every applicant is made up.
 
 python examples/lending.py            prints each step and writes a report
-python examples/lending.py --studio   opens the same model in Studio
+python examples/lending.py --studio   opens 1,000 new applicants in Studio
 """
 import argparse
 from pathlib import Path
@@ -119,6 +119,14 @@ def studio_model(adapter, background):
                           categories=WORDS, constraints=allowed_changes())
 
 
+def decisions(adapter, history):
+    """The new applicants, ready to list in Studio."""
+    from openassureai import explore_all
+    new, _ = applicants(1000, seed=8)
+    return explore_all(adapter, history, new, target=TARGET, limit=LIMIT, labels=LABELS, outcome="missed payments", noun="applicant",
+                       above="Declined", below="Approved", name="loan model")
+
+
 def main(out):
     adapter, history = train()
     background = history.sample(200, random_state=0)
@@ -160,12 +168,15 @@ def main(out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--studio", action="store_true", help="open the model in Studio")
+    parser.add_argument("--studio", action="store_true", help="open the applicants in Studio")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--no-browser", action="store_true", help="only print the link")
     args = parser.parse_args()
     if args.studio:
         from openassureai.studio import serve_studio
         adapter, history = train()
-        serve_studio([studio_model(adapter, history.sample(200, random_state=0))], port=args.port)
+        serve_studio([studio_model(adapter, history.sample(200, random_state=0))], decisions=decisions(adapter, history),
+                     change=("loan_amount", "debt_payments"), port=args.port,
+                     open_browser=not args.no_browser)
     else:
         main(Path(__file__).resolve().parents[1] / "demo_reports")

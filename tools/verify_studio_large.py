@@ -26,6 +26,12 @@ def model(columns):
     return TabularBinding(f"synthetic-{columns}-columns", "v1", adapter, x.head(20), targets=[1])
 
 
+def go(page, name):
+    """Open one of the pages under More tools."""
+    page.click('[data-page="tools"]')
+    page.click(f'[data-tool="{name}"]')
+
+
 def check(page, token):
     errors, sent = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -35,10 +41,8 @@ def check(page, token):
     labels = page.locator("#fields label:visible")
     rows = page.locator("#result .bar:visible")
     more = page.get_by_role("button", name="Show all 30 features")
-    page.goto(f"http://127.0.0.1:{PORT}/studio")
-    page.fill("#secret", token)
-    page.click("#auth button")
-    page.click('[data-page="case"]')
+    page.goto(f"http://127.0.0.1:{PORT}/studio#{token}")
+    go(page, "case")
     expect(find).to_be_hidden()  # Ten inputs or fewer: nothing changes.
     page.select_option("#model", label="synthetic-30-columns · v1")
     expect(find).to_be_visible()
@@ -71,13 +75,13 @@ def check(page, token):
     expect(labels).to_have_count(30)
     assert page.evaluate("document.activeElement === document.querySelectorAll('#fields input')[6]")
     assert len(sent) == count
-    page.click('[data-page="global"]')
+    go(page, "global")
     expect(find).to_be_hidden()
     page.click("#sample")
     page.click("#run")
     expect(result).to_contain_text("Permutation sensitivity", timeout=30000)
     expect(rows).to_have_count(10)
-    page.click('[data-page="case"]')
+    go(page, "case")
     page.select_option("#model", label="synthetic-10-columns · v1")
     expect(find).to_be_hidden()
     page.click("#sample")
