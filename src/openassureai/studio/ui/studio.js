@@ -74,12 +74,12 @@ function cancel() {
 function logout() {
   cancel();
   token = "";
-  storageEnabled=false;
+  storageEnabled=false; forget();
   workspace = model = null; draftRows=[];
   $("auth").reset();
   $("analysis").reset(); $("reportTitle").value=""; $("notes").value="";
   $("csv").value="";
-  for (const id of ["fields","model","method","target","other","overview","preview","hint","user","tenant"]) $(id).replaceChildren();
+  for (const id of ["fields","model","method","target","other","overview","path","preview","hint","user","tenant"]) $(id).replaceChildren();
   $("shell").hidden = true;
   $("login").hidden = !!signInPage;
 }
@@ -96,7 +96,7 @@ $("exit").onclick = async () => {
 };
 window.addEventListener("pagehide",logout);
 window.addEventListener("pageshow",e => { if (e.persisted && signInPage) location.reload(); });
-async function request(path, payload, verb) {
+async function request(path, payload, verb, as="json") {
   const response = await fetch(path, {
     method: verb || (payload ? "POST" : "GET"), redirect:"error", cache:"no-store", credentials:signInPage ? "same-origin" : "omit",
     headers: {...(signInPage ? {} : {Authorization:"Bearer "+token}), ...(payload ? {"Content-Type":"application/json"} : {})},
@@ -104,7 +104,7 @@ async function request(path, payload, verb) {
   });
   if (response.status===401 && signInPage) toSignIn("&reason=expired");
   if (!response.ok) throw Error(({401:"Token rejected or expired. Reconnect with a valid token.",403:"Your role does not permit this action.",409:"Storage limit reached. Remove an item before saving.",413:"This item exceeds the storage limit.",422:"Check input values, row count and feature names.",429:"Request limit reached. Try again later."})[response.status] || "Request failed (HTTP "+response.status+"). Check the model configuration and inputs.");
-  return response.json();
+  return response[as]();
 }
 async function perform(action) {
   cancel();
@@ -133,13 +133,16 @@ function connect(refresh=false) {
     return () => {
       workspace = data; storageEnabled=!!shelf?.enabled;
       $("controlLink").hidden = $("monitorLink").hidden = !managed();
+      $("toolNav").hidden = $("crumb").hidden = !managed();
+      $("pathNav").hidden = managed(); $("decisionsLink").hidden = !data.decisions;
+      forget();
       $("login").hidden = true;
       $("shell").hidden = false;
       $("tenant").textContent = data.tenant+" / Workspace";
       $("user").textContent = data.principal;
       options("model", data.models.map(nameOf));
       model = null;
-      navigate(refresh && managed() ? "monitor" : data.models.length && data.scopes.includes("explain") ? "case" : "models");
+      navigate(!managed() ? (data.decisions ? "decisions" : "tools") : refresh ? "monitor" : data.models.length && data.scopes.includes("explain") ? "case" : "models");
     };
   });
 }
@@ -159,8 +162,15 @@ function navigate(next) {
     $("preview").textContent=""; $("file").value="";
   }
   page = next;
-  window.scrollTo(0,0);
-  buttons.forEach(b => b.setAttribute("aria-current", b.dataset.page === page ? "page" : "false"));
+  clearTimeout(poll);
+  $("path").replaceChildren();
+  $("head").hidden = $("intro").hidden = own(page);
+  if (page!=="decisions") window.scrollTo(0,0);
+  buttons.forEach(b => b.setAttribute("aria-current", b.dataset.page === page || (b.dataset.page==="tools" && page!=="decisions") ? "page" : "false"));
+  if (own(page)) {
+    $("analysis").hidden=true; $("overview").replaceChildren();
+    return page==="tools" ? showTools() : showDecisions();
+  }
   const [title, intro, run] = pages[page];
   $("title").textContent = title;
   $("intro").textContent = intro;

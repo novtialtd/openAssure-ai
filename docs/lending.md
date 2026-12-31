@@ -66,22 +66,22 @@ python examples/lending.py --studio
 ```
 
 Open http://127.0.0.1:8000/studio and paste the access token printed in the terminal.
-Choose **Prediction** and enter the applicant from step 2:
+
+**Decisions** lists 200 of the 1,000 new applicants, picked at random. Applicant 28 from step 2 is not one of them, so press
+**Check someone new**, enter these values and press **Explain**:
 
 | Input | Value | Input | Value |
 |---|---|---|---|
-| `loan_amount` | 27000 | `years_with_bank` | 1.8 |
-| `term_months` | 48 | `late_payments` | 0 |
-| `monthly_income` | 1780 | `recent_applications` | 1 |
-| `debt_payments` | 700 | `employment` | salaried |
-| `savings` | 900 | `purpose` | debt consolidation |
-| `years_in_job` | 8.9 | `home` | own |
+| Loan amount | 27000 | Years with the bank | 1.8 |
+| Months to repay | 48 | Late payments in the last two years | 0 |
+| Monthly income | 1780 | Credit applications in six months | 1 |
+| Monthly payments on other debts | 700 | Employment | salaried |
+| Savings | 900 | Loan purpose | debt consolidation |
+| Years in current job | 8.9 | Home | own |
 
-**Fill with typical values** enters an ordinary applicant instead: the middle number, or the most common word, for each input.
-For step 4, choose **What-if simulator**, set **Direction** to `decrease` and
-**Probability threshold** to 0.3. The score and the reasons are the
-same there, because Studio compares with the same 200 past applicants. It searches separately,
-so it can suggest different changes.
+The verdict is **Say it with care**: name the loan amount as well as the monthly income. Studio compares with a
+different 200 past applicants, so its numbers differ slightly from step 2. Under **What would flip the decision?** it changes only the
+loan amount and the payments on other debts.
 
 ## Use your own model
 
