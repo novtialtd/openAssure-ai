@@ -72,12 +72,12 @@ class View:
         return f"{self.title}: {self.summary}"
 
 
-def _choose(label, options, start=0):
+def _choose(label, options):
     """Buttons that switch between panels. ``options`` holds (name, html)."""
     if len(options) == 1:
         return options[0][1]
     group = "oa" + uuid4().hex[:10]
-    inputs = "".join(f"<input type='radio' class='i{i}' name='{group}' id='{group}{i}'{' checked' if i == start else ''}>"
+    inputs = "".join(f"<input type='radio' class='i{i}' name='{group}' id='{group}{i}'{'' if i else ' checked'}>"
                      for i in range(len(options)))
     buttons = "".join(f"<label class='l{i}' for='{group}{i}'>{escape(name)}</label>" for i, (name, _) in enumerate(options))
     panels = "".join(f"<div class='p p{i}'>{html}</div>" for i, (_, html) in enumerate(options))
@@ -85,16 +85,21 @@ def _choose(label, options, start=0):
 
 
 def _plots(call, plots, plot, code, given="", subject="case"):
-    """Plots of one result. ``plots`` holds (name, argument, caption, html)."""
+    """Plots of one result. ``plots`` holds (name, argument, caption, html).
+
+    Naming a plot shows only that one. Otherwise there are buttons for all of them.
+    """
     known = [p[1] for p in plots]
     if plot is not None and plot not in known:
         raise ValueError(f"plot must be one of {', '.join(known)}")
     options = []
     for name, argument, caption, html in plots:
-        said = ", ".join(x for x in (given, "" if argument == known[0] else f'plot="{argument}"') if x)
+        if plot not in (None, argument):
+            continue
+        said = ", ".join(x for x in (given, f'plot="{argument}"') if x)
         note = f"<p class='cmd'>In code: <code>{subject}.{call}({escape(said, quote=False)})</code></p>" if code else ""
         options.append((name, f"<p class='cap'>{escape(caption)}</p>{html}{note}"))
-    return _choose("Plot", options, known.index(plot) if plot else 0)
+    return _choose("Plot", options)
 
 
 def _table(head, rows):
@@ -132,31 +137,68 @@ def _limit_line(case, low, wide):
     return f"<div class='lim' style='--x:{at:.4f}'><span{side}>{escape(text)}</span></div>"
 
 
-def _steps(case, result):
-    rows, at = _groups(case, result.values), 100 * result.baseline
-    ends = [0, at, 100 * result.prediction] + ([100 * case.limit] if case.limit else [])
-    for _, _, size in rows:
-        at += size
-        ends.append(at)
-    low = min(ends)
-    wide = (max(ends) - low) * 1.02 or 1
-    place = lambda v: (v - low) / wide * 100
-    whole = lambda name, v: (f"<div class='st'>{_label(name)}{_bar('ink', place(0), place(v) - place(0))}"
-                             f"<span class='v'>{v:.0f}%</span></div>")
-    at, html = 100 * result.baseline, whole(f"The average {case.noun}", 100 * result.baseline)
-    for name, value, size in rows:
-        a, at = at, at + size
-        html += (f"<div class='st'>{_label(name, value)}{_bar('up' if size > 0 else 'dn', place(min(a, at)), abs(size) / wide * 100)}"
-                 f"<span class='v'>{_moved(size)}</span></div>")
-    return f"<div class='why'>{_limit_line(case, low, wide)}{html}{whole(f'This {case.noun}', 100 * result.prediction)}</div>"
+def _signed(size):
+    """A move in points with its sign, such as +15."""
+    number = f"{abs(size):.0f}" if abs(size) >= .95 else f"{abs(size):.1f}"
+    return "0" if number == "0.0" else ("+" if size > 0 else "\u2212") + number
+
+
+_POINT = "Point at a {}, or tap it, to see what it means."
+
+
+def _amount(size):
+    """A signed move in words, such as +15 points."""
+    text = _signed(size)
+    return f"{text} point{'' if text[1:] == '1' else 's'}"
+
+
+def _did(size, what="the chance"):
+    return f"{'raised' if size > 0 else 'lowered'} {what}"
+
+
+def _because(case, f, size):
+    """What one detail did, in a sentence."""
+    if _signed(size) == "0":
+        return "Hardly moved the chance."
+    value = case.row[f].iloc[0]
+    number = isinstance(value, (int, float, np.number)) and not isinstance(value, (bool, np.bool_)) and not is_missing(value)
+    return f"{'At' if number else 'With the answer'} {show(value)}, it {_did(size)} by {_amount(size)[1:]}."
+
+
+def _tipped(text):
+    """What makes a mark explain itself when someone points at it, tabs to it or taps it."""
+    return f"tabindex='0' role='img' aria-label='{escape(text)}'", f"<span class='tip'>{escape(text)}</span>"
+
+
+def _row(name, value, track, text, out=None):
+    """A row of a plot. The whole row is read out as one sentence. Pointing at it shows the same words."""
+    said, _ = _tipped(f"{name}. {text}")
+    return (f"<div class='st h' {said}>{_label(name, value)}<span class='tr'>{track}</span>" +
+            ("" if out is None else f"<span class='v'>{out}</span>") + f"<span class='tip'>{escape(text)}</span></div>")
+
+
+_COLOURS = "<p class='key'><i class='up'></i>+ raised the chance <i class='dn'></i>\u2212 lowered the chance</p>"
+
+
+def _value_bars(rows):
+    """Ranked bars with the value on each. ``rows`` holds (name, value, points, explanation)."""
+    most = max(abs(r[2]) for r in rows) or 1
+    html = ""
+    for name, value, size, text in rows:
+        kind, wide = "up" if size > 0 else "dn", abs(size) / most * 100
+        number = (f"<em class='n in' style='left:{wide / 2:.2f}%'>{_signed(size)}</em>" if wide >= 13 else
+                  f"<em class='n r {kind}t' style='left:{wide:.2f}%'>{_signed(size)}</em>")
+        html += _row(name, value, f"<i class='{kind}' style='left:0;width:{wide:.2f}%'></i>{number}", text)
+    return f"<div class='why flat wf vb'>{html}</div>{_COLOURS}"
 
 
 def _bars(case, result):
     rows = _groups(case, result.values)
-    most = max(abs(r[2]) for r in rows) or 1
-    return "<div class='why flat'>" + "".join(
-        f"<div class='st'>{_label(n, v)}{_bar('up' if d > 0 else 'dn', 0, abs(d) / most * 100)}<span class='v'>{_moved(d)}</span></div>"
-        for n, v, d in rows) + "</div>"
+    texts = [_because(case, f, 100 * result.values[f]) for f in _order(result.values)[:len(rows)]]
+    if len(rows) < len(result.values):
+        size = rows[-1][2]
+        texts[-1] = "Hardly moved the chance." if _signed(size) == "0" else f"Together, they {_did(size)} by {_amount(size)[1:]}."
+    return _value_bars([(n, v, d, t) for (n, v, d), t in zip(rows, texts)])
 
 
 def _tug(case, result):
@@ -166,12 +208,21 @@ def _tug(case, result):
 
     def side(title, items, kind):
         total = sum(d for _, d in items)
-        big = [(case.labels[f], d) for f, d in items if d >= 1][:SHOWN]
+        way = 1 if kind == "up" else -1
+        big = [(case.labels[f], d, _because(case, f, way * d)) for f, d in items if d >= 1][:SHOWN]
         rest = len(items) - len(big)
         if rest:
-            big.append((f"{rest} smaller detail{'s' if rest > 1 else ''}", total - sum(d for _, d in big)))
-        return (f"<div class='side {kind}'><h4>{escape(title)}<span>{total:.0f} points</span></h4>" + "".join(
-            f"<p><b>{escape(n)}</b> <span>{_points(d)}</span><i style='width:{min(100, d / most * 100):.1f}%'></i></p>" for n, d in big) + "</div>")
+            left = total - sum(d for _, d, _ in big)
+            big.append((f"{rest} smaller detail{'s' if rest > 1 else ''}", left, f"{'Together, they' if rest > 1 else 'It'} {_did(way)} by {_amount(left)[1:]}."))
+
+        def pull(name, size, text):
+            wide, number = min(100, size / most * 100), _signed(way * size)
+            said, tip = _tipped(f"{name}. {text}")[0], f"<span class='tip'>{escape(text)}</span>"
+            inside, beside = (number, "") if wide >= 25 else ("", f"<em>{number}</em>")
+            return f"<p class='h' {said}><b>{escape(name)}</b><u><i style='width:{wide:.1f}%'>{inside}</i>{beside}</u>{tip}</p>"
+
+        return (f"<div class='side {kind}'><h4>{escape(title)}<span>{total:.0f} points</span></h4>" +
+                "".join(pull(*item) for item in big) + "</div>")
 
     left, right = ("Lowered the chance", "Raised the chance")
     return f"<div class='tug'>{side(left, down, 'dn')}{side(right, up, 'up')}</div>"
@@ -181,12 +232,12 @@ def _fit(result):
     return result.fidelity if result.method == "lime" else None
 
 
-def why(case, methods, plot, skipped):
+def why(case, methods, plot, skipped, steps=True):
     result = case.explanation(methods[0])
     main = case._main(result)
-    captions = {"steps": f"Start with the average {case.noun} and read down. Each detail moves the chance from where the last one left it.",
-                "bars": "The longer the bar, the more that detail moved the chance.",
-                "tug": "What pulled the chance down, against what pushed it up."}
+    captions = {"steps": f"Read down from the average. {_POINT.format('step')}",
+                "bars": f"The longer the bar, the more that detail moved the chance. {_POINT.format('bar')}",
+                "tug": f"What pulled the chance down, against what pushed it up. {_POINT.format('bar')}"}
 
     def notes(method, found):
         used = f"Compared with {found.metadata['background_rows']:,} past cases."
@@ -205,10 +256,9 @@ def why(case, methods, plot, skipped):
         pages = []
         for method in methods:
             found = case.explanation(method)
-            plots = [("Steps", "steps", captions["steps"], _steps(case, found))] if method != "lime" else []
+            plots = [("Steps", "steps", captions["steps"], _steps_that_hold(case, [found], []))] if steps and method != "lime" else []
             plots += [("Ranked bars", "bars", captions["bars"], _bars(case, found)), ("Tug of war", "tug", captions["tug"], _tug(case, found))]
-            chosen = plot if plot in [p[1] for p in plots] or len(methods) == 1 else None
-            html = _plots("why", plots, chosen, code, "" if method == case.method else f'method="{method}"')
+            html = _plots("why", plots, plot, code, "" if method == case.method else f'method="{method}"')
             if method == "lime":
                 html = _lime_warning(case, found) + html
             pages.append((NAMES[method], f"{html}<p class='note'>{notes(method, found)}</p>"))
@@ -233,30 +283,36 @@ def _lime_warning(case, found):
 
 # Shaky Reasons
 
-def _dots(mains):
-    """One dot for each try, filled when it matched the first."""
-    same = mains.count(mains[0])
-    return (f"<p class='dots' role='img' aria-label='{same} of {len(mains)}'>" +
-            "".join(f"<i{'' if m == mains[0] else ' class=no'}></i>" for m in sorted(mains, key=lambda m: m != mains[0])) + "</p>")
+def _dots(mains, texts):
+    """One dot for each try, filled when it matched the first. ``texts`` says what each try gave."""
+    html = ""
+    for main, text in sorted(zip(mains, texts), key=lambda t: t[0] != mains[0]):
+        said, tip = _tipped(text)
+        html += f"<span class='h' {said}><i{'' if main == mains[0] else ' class=no'}></i>{tip}</span>"
+    return f"<p class='dots' role='group' aria-label='{mains.count(mains[0])} of {len(mains)}'>{html}</p>"
 
 
-def _ranges(rows):
-    """How far each reason moved across the tries. ``rows`` holds (name, sizes in points)."""
+def _ranges(rows, side=1, what="the chance"):
+    """How far each reason moved across the tries. ``rows`` holds (name, sizes in points towards ``side``)."""
+    def said(sizes):
+        real = [side * v for v in sizes]
+        text = f"{_amount(real[0])} as it is. " if _signed(real[0]) != "0" else "Hardly moved it as it is. "
+        least, most = sorted(real, key=lambda v: side * v)[::len(real) - 1] if len(real) > 1 else (real[0], real[0])
+        if _signed(least) == _signed(most):
+            text += f"It was {_signed(least)} in every try."
+        else:
+            text += f"Across the tries it went from {_signed(least)} to {_signed(most)}."
+        return text + ("" if _held(sizes) else " It changed direction, so do not rely on it.")
+
     low = min(0, *(min(p) for _, p in rows)) * 1.2
     high = max(max(p) for _, p in rows) * 1.2 or 1
     place = lambda v: (v - low) / (high - low) * 100
     return "<div class='why flat rg'>" + "".join(
-        f"<div class='st'>{_label(name)}<span class='tr'><u style='left:{place(min(p)):.2f}%;width:{place(max(p)) - place(min(p)):.2f}%'></u>" +
-        "".join(f"<em style='left:{place(v):.2f}%'></em>" for v in p) + f"</span><span class='v'>{min(p):.0f} to {max(p):.0f} points</span></div>"
+        _row(name, "", f"<u style='left:{place(min(p)):.2f}%;width:{place(max(p)) - place(min(p)):.2f}%'></u>" +
+             "".join(f"<em style='left:{place(v):.2f}%'></em>" for v in p), said(p), f"{min(p):.0f} to {max(p):.0f} points")
         for name, p in rows) + (f"<div class='st ax'><b></b><span class='tr'><span>{low:.0f}</span><span>{high:.0f} points</span></span>"
                                 "<span class='v'></span></div></div>") + (
         "<p class='note'>Below 0 means it pushed the other way in that try.</p>" if low <= -.5 else "")
-
-
-def _signed(size):
-    """A move in points with its sign, such as +15."""
-    number = f"{abs(size):.0f}" if abs(size) >= .95 else f"{abs(size):.1f}"
-    return "0" if number == "0.0" else ("+" if size > 0 else "\u2212") + number
 
 
 def _held(sizes):
@@ -265,7 +321,7 @@ def _held(sizes):
 
 
 def _steps_that_hold(case, results, mains):
-    """Connected steps from the average to this case. The solid part of each was there in every try."""
+    """Connected steps from the average to this case. With several tries, the solid part of each was there in every one."""
     order, tries = _order(results[0].values), len(results)
     shown = order if len(order) <= 7 else [f for i, f in enumerate(order) if i < 6 or f in mains]
     rest = [f for f in order if f not in shown]
@@ -280,18 +336,13 @@ def _steps_that_hold(case, results, mains):
     low, high = min(ends) - 2, max(ends) + 2
     place = lambda value: (value - low) / (high - low) * 100
 
-    def row(name, value, track, out, text):
-        # The whole row is read out as one sentence. Pointing at it, or tapping it, shows the same words.
-        return (f"<div class='st h' tabindex='0' role='img' aria-label='{escape(f'{name}. {text}')}'>{_label(name, value)}"
-                f"<span class='tr'>{track}</span><span class='v'>{out}</span><span class='tip'>{escape(text)}</span></div>")
-
     dot = lambda value: f"<q style='left:{place(value):.2f}%'></q>"
     line = lambda value: f"<s style='left:{place(value):.2f}%'></s>"
-    html = row(f"The average {case.noun}", "", dot(at[0]) + line(at[0]), f"{at[0]:.0f}%",
-               f"The average chance of {case.outcome} among the past cases.")
+    html = _row(f"The average {case.noun}", "", dot(at[0]) + line(at[0]),
+                f"The average chance of {case.outcome} among the past cases.", f"{at[0]:.0f}%")
     for (name, value, sizes), a, b in zip(rows, at, at[1:]):
         size, up, held = abs(sizes[0]), sizes[0] > 0, _held(sizes)
-        kind, moved, solid = "up" if up else "dn", "raised" if up else "lowered", held / size if size else 0
+        kind, moved, solid = "up" if up else "dn", "raised" if up else "lowered", held / size if size else tries == 1
         signed = _signed(sizes[0])
         wide = abs(place(b) - place(a))
         # The number sits on the solid part when it fits there, otherwise beside the step.
@@ -303,15 +354,19 @@ def _steps_that_hold(case, results, mains):
             label = f"<em class='n l {kind}t' style='left:{place(min(a, b)):.2f}%'>{signed}</em>"
         # The name is beside the step and the note says what the tries were, so neither is repeated here.
         text = "Hardly moved the chance." if signed == "0" else (
-            f"{signed} point{'' if signed[1:] == '1' else 's'}: it {moved} the chance from {a:.0f}% to {b:.0f}%.")
+            f"{_amount(sizes[0])}: it {moved} the chance from {a:.0f}% to {b:.0f}%.")
         least, most = sorted((_signed(min(sizes)), _signed(max(sizes))), key=lambda s: float(s.replace("\u2212", "-")), reverse=not up)
-        text += f" In the {tries} tries: " + (f"always {least}." if least == most else f"{least} to {most}.")
-        if not held:
+        if tries > 1:
+            text += f" In the {tries} tries: " + (f"always {least}." if least == most else f"{least} to {most}.")
+        if tries > 1 and not held:
             text += " It changed direction, so do not rely on it."
-        html += row(name, value, f"<i class='{kind} step' style='left:{place(min(a, b)):.2f}%;width:{wide:.2f}%;--s:{100 * solid:.1f}%'></i>"
-                    f"{label}{line(b)}", "", text)
-    html += row(f"This {case.noun}", "", dot(end), f"{end:.0f}%", f"The chance of {case.outcome}, after every step above.")
-    return (f"<div class='why wf'>{_limit_line(case, low, high - low)}{html}</div><p class='key ks'><span><i class='gr'></i>Solid: held up in all "
+        html += _row(name, value, f"<i class='{kind} step' style='left:{place(min(a, b)):.2f}%;width:{wide:.2f}%;--s:{100 * solid:.1f}%'></i>"
+                     f"{label}{line(b)}", text, "")
+    html += _row(f"This {case.noun}", "", dot(end), f"The chance of {case.outcome}, after every step above.", f"{end:.0f}%")
+    html = f"<div class='why wf'>{_limit_line(case, low, high - low)}{html}</div>"
+    if tries == 1:
+        return html + _COLOURS
+    return (f"{html}<p class='key ks'><span><i class='gr'></i>Solid: held up in all "
             f"{tries} tries</span><span><i class='gr fade'></i>Faded: did not always hold</span></p>")
 
 
@@ -319,7 +374,9 @@ def shaky(case, method, results, mains, flips, result, plot):
     first, tries = mains[0], len(mains)
     counts = pd.Series(mains).value_counts()
     name, side = case.labels[first], case._side(results[0].prediction, results[0].baseline)
-    advice, dots = "", _dots(mains)
+    ways = [_TRIES[i] if tries == len(_TRIES) else f"Try {i + 1}" for i in range(tries)]
+    strongest = [f"{way}: {case.labels[m]} was the main reason, {_amount(100 * r.values[m])}." for way, m, r in zip(ways, mains, results)]
+    advice, dots = "", _dots(mains, strongest)
     meaning = f"A filled dot means {name} was the main reason."
     if result == "too_close":
         if case.limit is None:
@@ -331,7 +388,10 @@ def shaky(case, method, results, mains, flips, result, plot):
             changed = f"The chance is {100 * case.chance:.0f}%, the limit is {_limit(case)}, and the decision changed"
             advice = f"Do not give a main reason yet. A person should review this {case.noun} first."
         summary = f"Too close to call. {changed} {flips} of the {tries - 1} times we asked again."
-        dots = _dots([case._side(r.prediction, r.baseline) for r in results])
+        dots = _dots([case._side(r.prediction, r.baseline) for r in results],
+                     [f"{way}: the chance was {100 * r.prediction:.1f}%" + (
+                         f", and the {'limit' if case.limit is not None else 'average'} is {_limit(case) if case.limit is not None else f'{100 * r.baseline:.1f}%'}.")
+                      for way, r in zip(ways, results)])
         meaning = f"A filled dot means the result was the same: {stayed}."
     elif result == "steady":
         summary = f"Steady. {name} was the main reason all {tries} times."
@@ -343,7 +403,7 @@ def shaky(case, method, results, mains, flips, result, plot):
     rivals = list(dict.fromkeys([first, *counts.index, *sorted(case.features, key=lambda f: -side * results[0].values[f])]))[:max(3, len(counts))]
     points = {f: [100 * side * r.values[f] for r in results] for f in rivals}
     verb = "raised" if side > 0 else "lowered"
-    ranges = _ranges([(case.labels[f], p) for f, p in points.items()])
+    ranges = _ranges([(case.labels[f], p) for f, p in points.items()], side)
     how = (f"The {tries} tries: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases. "
            "Even a steady reason does not mean the decision is fair or correct.")
     if not case.separate_groups:
@@ -351,8 +411,8 @@ def shaky(case, method, results, mains, flips, result, plot):
 
     def body(code):
         head, rest = summary.split(". ", 1)
-        plots = [("Dots", "dots", f"Each dot is one try. {meaning}", dots),
-                 ("Ranges", "ranges", f"Each dot is one try. It shows how much that detail {verb} the chance.", ranges)]
+        plots = [("Dots", "dots", f"Each dot is one try. {meaning} {_POINT.format('dot')}", dots),
+                 ("Ranges", "ranges", f"Each dot is one try. It shows how much that detail {verb} the chance. {_POINT.format('row')}", ranges)]
         if method != "lime":
             plots.insert(0, ("Steps", "steps", "Read down from the average. Point at a step, or tap it, to see what it means.",
                              _steps_that_hold(case, results, mains)))
@@ -476,10 +536,13 @@ def second(case, first, a, other, b, plot):
 
     def sides():
         def bar(name, value, most):
-            return f"<p><span>{escape(name)}</span><i class='{'up' if value > 0 else 'dn'}' style='--w:{abs(value) / most if most else 0:.4f}'></i></p>"
+            text = "hardly moved the chance." if _signed(100 * value) == "0" else f"it {_did(value)} by {_amount(100 * value)[1:]}."
+            said, tip = _tipped(f"{name}: {text}")
+            return (f"<p class='h' {said}><span>{escape(name)}</span><i class='{'up' if value > 0 else 'dn'}' style='--w:{abs(value) / most if most else 0:.4f}'></i>"
+                    f"<em>{_signed(100 * value)}</em>{tip}</p>")
         ma, mb = abs(va[oa[0]]), abs(vb[ob[0]])
-        return ("<div class='duo'>" + "".join(f"<div>{_label(case.labels[f])}<div>{bar(na, va[f], ma)}{bar(nb, vb[f], mb)}</div></div>" for f in oa[:6]) +
-                "</div><p class='key'><i class='up'></i>Raised the chance <i class='dn'></i>Lowered the chance</p>")
+        return ("<div class='duo two'>" + "".join(f"<div>{_label(case.labels[f])}<div>{bar(na, va[f], ma)}{bar(nb, vb[f], mb)}</div></div>" for f in oa[:6]) +
+                "</div>" + _COLOURS)
 
     def agreement():
         n = min(7, len(oa))
@@ -509,8 +572,16 @@ def second(case, first, a, other, b, plot):
 
 # Tipping Points
 
-def _dot(kind, x, y):
-    return f"<i class='{kind}' style='left:{x:.2f}%;top:{y:.2f}%'></i>"
+def _dot(kind, x, y, text):
+    """A mark on a map or line. Its explanation opens in the half of the picture away from it."""
+    said, tip = _tipped(text)
+    return f"<i class='{kind} pt' style='left:{x:.2f}%;top:{y:.2f}%' {said}></i>{tip.replace('tip', 'tip hi' if y > 50 else 'tip lo', 1)}"
+
+
+def _flip_text(case, f, found):
+    """What one change on its own does."""
+    return (f"{case.labels[f]} of {show(found[f]['value'])} instead of {show(case.row[f].iloc[0])} flips the decision. "
+            f"The chance becomes {100 * found[f]['chance']:.1f}%, and the limit is {_limit(case)}.")
 
 
 def _end(values, i):
@@ -549,11 +620,13 @@ def _map(case, a, b, found, grid):
     if found[a]:
         t = fx(found[a]["value"])
         lines += f"<line x1='{x:.2f}' y1='{y:.2f}' x2='{t:.2f}' y2='{y:.2f}'></line>"
-        marks += _dot("tp " + ("l" if t < x else "r"), t, y) + _tag(show(found[a]["value"]), t, y)
+        marks += _dot("tp " + ("l" if t < x else "r"), t, y, _flip_text(case, a, found)) + _tag(show(found[a]["value"]), t, y)
     if found[b]:
         t = fy(found[b]["value"])
         lines += f"<line x1='{x:.2f}' y1='{y:.2f}' x2='{x:.2f}' y2='{t:.2f}'></line>"
-        marks += _dot("tp " + ("d" if t > y else "u"), x, t) + _tag(show(found[b]["value"]), x, t, under=t > y)
+        marks += _dot("tp " + ("d" if t > y else "u"), x, t, _flip_text(case, b, found)) + _tag(show(found[b]["value"]), x, t, under=t > y)
+    me = (f"This {case.noun} now: {case.labels[a]} {show(case.row[a].iloc[0])}, {case.labels[b]} {show(case.row[b].iloc[0])}. "
+          f"The chance is {100 * case.chance:.1f}%, and the limit is {_limit(case)}.")
     # Each name goes in the corner that has the most of its own colour, away from the marks.
     corners = {"tl": over[ny // 2:, :nx // 2][::-1], "tr": over[ny // 2:, nx // 2:], "bl": over[:ny // 2, :nx // 2], "br": over[:ny // 2, nx // 2:]}
     here = ("t" if y < 50 else "b") + ("l" if x < 50 else "r")
@@ -566,7 +639,7 @@ def _map(case, a, b, found, grid):
             corners.pop(spot)
     return (f"<div class='plot'><span class='yl'>{escape(case.labels[b])}, from {_end(ys, 0)} up to {_end(ys, -1)}</span>"
             f"<div class='map'><svg viewBox='0 0 {nx} {ny}' preserveAspectRatio='none' aria-hidden='true'>{cells}</svg>"
-            f"<svg class='arrows' viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'>{lines}</svg>{names}{marks}{_dot('me', x, y)}</div>"
+            f"<svg class='arrows' viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'>{lines}</svg>{names}{marks}{_dot('me', x, y, me)}</div>"
             f"<div class='xl'><span>{_end(xs, 0)}</span><span>{escape(case.labels[a])}</span><span>{_end(xs, -1)}</span></div></div>")
 
 
@@ -577,10 +650,14 @@ def _line(case, a, found, line):
     fy = lambda v: 100 - 100 * v / top
     now = float(case.row[a].iloc[0])
     points = " ".join(f"{fx(v):.2f},{fy(100 * c):.2f}" for v, c in zip(xs, chance))
-    marks = _dot("me", fx(now), fy(100 * case.chance)) + _tag(f"Now: {show(now)}", fx(now), fy(100 * case.chance), under=case.chance < case.limit, away=True)
+    # Points to read along the line, clear of the two marks.
+    taken = [fx(now)] + ([fx(found[a]["value"])] if found[a] else [])
+    marks = "".join(_dot("rd", fx(xs[i]), fy(100 * chance[i]), f"At about {_end(xs, i)}, the chance is {100 * chance[i]:.1f}%.")
+                    for i in np.unique(np.linspace(0, len(xs) - 1, 9).round().astype(int)) if min(abs(fx(xs[i]) - t) for t in taken) > 6)
+    marks += _dot("me", fx(now), fy(100 * case.chance), f"{case.labels[a]} is {show(now)} now. The chance is {100 * case.chance:.1f}%, and the limit is {_limit(case)}.") + _tag(f"Now: {show(now)}", fx(now), fy(100 * case.chance), under=case.chance < case.limit, away=True)
     if found[a]:
         t = found[a]
-        marks += _dot("me ring", fx(t["value"]), fy(100 * t["chance"])) + _tag(
+        marks += _dot("me ring", fx(t["value"]), fy(100 * t["chance"]), _flip_text(case, a, found)) + _tag(
             f"Flips: {show(t['value'])}", fx(t["value"]), fy(100 * t["chance"]), under=case.chance >= case.limit, away=True)
     left = fx(now) > 50
     return (f"<div class='plot'><span class='yl'>Chance of {escape(case.outcome)}, up to {top:.0f}%</span><div class='map ln'>"
@@ -601,26 +678,36 @@ def tipping(case, details, found, line, grid, both, plot, chosen):
     table = _table(["Change only this", "Now", "Flips at"],
                    [[escape(case.labels[f]), escape(show(now[f])), f"<b>{escape(show(found[f]['value']))}</b>" if found[f] else "Does not flip"] for f in details])
     wide = max(100 * case.chance, 100 * case.limit, *(100 * found[f]["chance"] for f in flips)) * 1.15
-    rows = [("As it is now", "", case.chance)] + [(case.labels[f], f"{show(now[f])} to {show(found[f]['value'])}", found[f]["chance"]) for f in flips]
+    rows = [("As it is now", "", case.chance, f"The chance is {100 * case.chance:.1f}%, and the limit is {_limit(case)}.")] + [
+        (case.labels[f], f"{show(now[f])} to {show(found[f]['value'])}", found[f]["chance"], _flip_text(case, f, found)) for f in flips]
     before = f"<div class='why'>{_limit_line(case, 0, wide)}" + "".join(
-        f"<div class='st'>{_label(n, v)}{_bar('up' if c >= case.limit else 'dn', 0, 100 * c / wide * 100)}<span class='v'>{100 * c:.1f}%"
-        f"{' ' + escape((case.above if c >= case.limit else case.below).lower()) if case.named_decision else ''}</span></div>" for n, v, c in rows) + "</div>"
+        _row(n, v, f"<i class='{'up' if c >= case.limit else 'dn'}' style='left:0;width:{100 * c / wide * 100:.2f}%'></i>", text,
+             f"{100 * c:.1f}%{' ' + escape((case.above if c >= case.limit else case.below).lower()) if case.named_decision else ''}")
+        for n, v, c, text in rows) + "</div>"
     plots = []
     if grid is not None:
         plots.append(("Map", "map", f"The dot is this {case.noun}. " + ("Each arrow stops where the decision flips." if any(found[f] for f in details[:2]) else
-                      "No change to one of these alone flips the decision."), _map(case, *details[:2], found, grid) + table))
+                      "No change to one of these alone flips the decision.") + f" {_POINT.format('mark')}", _map(case, *details[:2], found, grid) + table))
     towards = "" if not found[details[0]] else (" Follow it to the " + ("left" if found[details[0]]["value"] < now[details[0]] else "right") + " until the decision flips.")
-    plots.append(("Line", "line", f"How the chance changes as only {case.labels[details[0]]} changes.{towards}", _line(case, details[0], found, line) + table))
+    plots.append(("Line", "line", f"How the chance changes as only {case.labels[details[0]]} changes.{towards} {_POINT.format('dot')}", _line(case, details[0], found, line) + table))
     if flips:
-        plots.append(("Before and after", "before_after", "Each row changes only that one detail, just enough to flip the decision.", before))
+        plots.append(("Before and after", "before_after", f"Each row changes only that one detail, just enough to flip the decision. {_POINT.format('bar')}", before))
     if both:
+        a, b = details[:2]
+
         def cut(f):
             alone, shared = found[f]["value"] - now[f], both[f] - now[f]
             word = "less" if alone < 0 else "more"
-            row = lambda name, kind, size: (f"<p><span>{name}</span><i class='{kind}' style='--w:{size / alone * .95:.4f}'></i><em>{escape(show(round(abs(size), 10)))} {word}</em></p>")
-            return f"<div>{_label(case.labels[f])}<div>{row('Alone', 'mute', alone)}{row('Together', 'dn', shared)}</div></div>"
-        a, b = details[:2]
-        plots.append(("Combined changes", "combined", "Sharing the change between two details means a smaller change to each one.",
+
+            def row(name, kind, size, to, how):
+                said, tip = _tipped(f"{name}: {case.labels[f]} goes from {show(now[f])} to {show(to)}{how}.")
+                return (f"<p class='h' {said}><span>{name}</span><i class='{kind}' style='--w:{size / alone * .95:.4f}'></i>"
+                        f"<em>{escape(show(round(abs(size), 10)))} {word}</em>{tip}</p>")
+            other_one = case.labels[b if f == a else a]
+            rows = (row("Alone", "mute", alone, found[f]["value"], ", and nothing else changes") +
+                    row("Together", "dn", shared, both[f], f", and {other_one} changes too"))
+            return f"<div>{_label(case.labels[f])}<div>{rows}</div></div>"
+        plots.append(("Combined changes", "combined", f"Sharing the change between two details means a smaller change to each one. {_POINT.format('bar')}",
                       f"<div class='duo cut'>{cut(a)}{cut(b)}</div><p class='res'>{escape(case.labels[a])} {escape(show(both[a]))} and {escape(case.labels[b])} "
                       f"{escape(show(both[b]))} together: <b>{100 * both['chance']:.1f}%{', ' + escape(other.lower()) if case.named_decision else ''}</b></p>"))
     known = [p[1] for p in plots]
@@ -724,7 +811,7 @@ CSS = (".oa{--o:#d0582b;--b:#2a6fc4;--k:#17253b;--m:#526477;--l:#dce4ed;color-sc
        ".oa .lim span{position:absolute;left:8px;top:-4px;white-space:nowrap;font-size:14px;color:var(--m)}.oa .lim .before{left:auto;right:8px}.oa .flat{padding-top:0;margin-top:20px}"
        ".oa .tug{display:grid;grid-template-columns:1fr 1fr;margin-top:24px}.oa .side.dn{background:none;padding-right:18px;border-right:2px solid var(--k);text-align:right}.oa .side.up{background:none;padding-left:18px}.oa h4{font-size:17px;margin:0 0 18px;line-height:1.3}"
        ".oa .side h4 span{display:block;font-size:25px}.oa .side p{margin:0 0 14px;line-height:1.3}.oa .side b{font-weight:600}.oa .side p span{margin-left:6px;color:var(--m);white-space:nowrap}.oa .side i{display:block;height:20px;border-radius:3px;margin-top:5px;min-width:3px}.oa .side.dn i{background:var(--b);margin-left:auto}.oa .side.up i{background:var(--o)}"
-       ".oa .dots{display:flex;gap:10px;margin:18px 0}.oa .dots i{width:28px;height:28px;border-radius:50%;background:var(--k);border:3px solid var(--k)}.oa .dots .no{background:#fff}"
+       ".oa .dots{display:flex;gap:10px;margin:18px 0}.oa .dots i{display:block;width:28px;height:28px;border-radius:50%;background:var(--k);border:3px solid var(--k)}.oa .dots .no{background:#fff}"
        ".oa .rg .st{min-height:58px}.oa .rg .tr{border-bottom:1px solid var(--l)}.oa .tr u{position:absolute;top:2px;height:20px;border-radius:10px;background:#dbe1e8}.oa .tr em{position:absolute;top:5px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--k);opacity:.75}.oa .rg .ax{min-height:28px}.oa .ax .tr{border:0;display:flex;justify-content:space-between;color:var(--m);font-size:14px}"
        ".oa .duo{margin:22px 0 0;display:grid;gap:18px}.oa .duo>div{display:grid;grid-template-columns:210px 1fr;align-items:center}.oa .duo p{display:flex;align-items:center;gap:12px;margin:3px 0;font-size:15px}.oa .duo p span{flex:0 0 var(--n,90px);color:var(--m);line-height:1.2}.oa .duo p i{flex:none;height:18px;border-radius:3px;min-width:2px;width:calc(var(--w)*(100% - 102px))}"
        ".oa .cut p i{width:calc(var(--w)*(100% - 230px))}.oa .duo em{font-style:normal;white-space:nowrap}.oa .res{margin:24px 0 0;font-size:17px}.oa .key{margin:20px 0 0;color:var(--m);font-size:14px}.oa .key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}.oa .key .dn{margin-left:18px}"
@@ -742,8 +829,12 @@ CSS = (".oa{--o:#d0582b;--b:#2a6fc4;--k:#17253b;--m:#526477;--l:#dce4ed;color-sc
        ".oa .wf s{position:absolute;top:10px;height:42px;border-left:1px solid #a9b6c4;z-index:-1}.oa .wf q{position:absolute;quotes:none;width:12px;height:12px;border-radius:50%;background:var(--k);top:4px;margin-left:-6px}.oa .gr{background:#526477}.oa .fade{opacity:.32}"
        ".oa .h{position:relative;outline:0}.oa .h:hover b,.oa .h:focus b{color:#1f5f8b}.oa .h:focus-visible{box-shadow:0 0 0 2px #1f5f8b}.oa .tip{display:none;position:absolute;z-index:9;left:60px;right:0;top:calc(100% - 2px);background:#fff;color:#3d4c60;border:1px solid #d3dbe4;border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.5;box-shadow:0 3px 12px rgba(23,37,59,.1);pointer-events:none}.oa .h:hover>.tip,.oa .h:focus>.tip{display:block}.oa:has(.h:hover) .h:focus:not(:hover)>.tip{display:none}"
        ".oa .cl{font-size:15px}.oa .cl h3{font-size:16px;line-height:1.3;margin:28px 0 2px}.oa .cl .note{margin-top:4px;font-size:14px}.oa .cl>.note{margin-top:14px}.oa .claim{margin-top:14px;padding:16px 20px;background:#f4f6f9;border-radius:10px}.oa .claim p{margin:0}.oa .claim .verd{font-size:25px;font-weight:700;line-height:1.2;margin:8px 0 4px}"
+       ".oa .vb{--c:0px;padding-top:0}.oa .side p u{display:flex;align-items:center;gap:6px;text-decoration:none;margin-top:4px}.oa .side.dn p u{flex-direction:row-reverse}.oa .side.dn p u i{margin:0}.oa .side p u i{flex:none;margin:0;color:#fff;font:600 13px/20px 'Segoe UI',system-ui,sans-serif;text-align:center}.oa .side em{font-style:normal;font-weight:600;font-size:13px}.oa .side.up em{color:#a63d14}.oa .side.dn em{color:#1f5a9e}.oa .side p .tip{margin:0;left:0;white-space:normal;text-align:left;line-height:1.5;color:#3d4c60}"
+       ".oa .side .tip,.oa .dots .tip,.oa .map .tip,.oa .duo .tip{font-weight:400;font-size:14px}.oa .side p:not(:hover):not(:focus) .tip{display:none}.oa .side p:hover .tip,.oa .side p:focus .tip{display:block}.oa .dots{position:relative}.oa .dots .h{position:static;line-height:0;border-radius:50%;cursor:default}.oa .dots .tip{left:0;right:auto;top:calc(100% + 6px);line-height:1.5}"
+       ".oa .duo .two em,.oa .two em{font-weight:600}.oa .two p i{width:calc(var(--w)*(100% - 150px))}.oa .duo p .tip{color:#3d4c60;line-height:1.5}.oa .pt{outline:0}.oa .pt:focus-visible{box-shadow:0 0 0 3px #7fb0e0}.oa .map .tip{left:10px;right:10px;width:fit-content;max-width:calc(100% - 20px)}.oa .map .hi{top:10px}.oa .map .lo{top:auto;bottom:10px}.oa .pt:hover+.tip,.oa .pt:focus+.tip{display:block}.oa .map:has(.pt:hover) .pt:focus:not(:hover)+.tip{display:none}"
+       ".oa .rd{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--k)}.oa .rd::after{content:'';position:absolute;inset:-9px}"
        ".oa .ck{display:grid;grid-template-columns:1fr 290px 112px;gap:16px;align-items:center;padding:11px 0;border-bottom:1px solid var(--l)}.oa .ck>b{font-weight:600;font-size:15px}.oa .ck strong{font-size:14px}.oa .ck .bad{color:#a63d14}.oa .seven{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--m)}.oa .seven i{width:15px;height:15px;border-radius:50%;background:var(--k);border:2px solid var(--k)}.oa .seven .no{background:#fff}.oa .seven span{margin-left:6px}"
        ".oa .aw p{display:grid;grid-template-columns:1fr 100px 38px;gap:8px;align-items:center;font-size:14px;line-height:1.25;margin:3px 0}.oa .aw u{position:relative;height:12px;display:block;text-decoration:none}.oa .aw u i{display:block;height:12px;border-radius:3px}.oa .aw s{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--k)}.oa .aw em{font-style:normal}.oa .cl details{margin-top:10px;overflow-x:auto}.oa .cl table{font-size:14px}.oa .cl th,.oa .cl td{padding:6px 14px 6px 0}.oa.page:has(.cl) h1{font-size:26px}"
        ".oa table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 0}.oa th,.oa td{text-align:left!important;vertical-align:top;padding:10px 14px 10px 0;border:0;border-bottom:1px solid #e6ebf1;background:none}.oa th{color:var(--m);font-weight:600}.oa .menu table{width:auto}.oa .menu td{padding-right:40px}.oa summary{cursor:pointer;color:#1f5f8b;padding:10px 0;width:fit-content}"
-       "@container (max-width:600px){.oa .say{font-size:21px}.oa .big{font-size:22px}.oa h1{font-size:33px}.oa .lead{font-size:18px}.oa section{margin-top:52px}.oa .map{height:290px}.oa .tabs{gap:0 16px}.oa .tabs span{width:100%;padding:8px 0 0}.oa .why{--a:0px;--c:0px}.oa .tip{left:0}.oa .wf .st{padding:6px 0}.oa .wf .st b{padding:0 6px 2px 0}.oa .wf s{height:56px}.oa .ck{grid-template-columns:1fr auto;gap:6px 12px}.oa .ck .pic{grid-area:2/1/3/3}.oa .claim{padding:14px 16px}.oa .st{grid-template-columns:1fr auto;padding:9px 0}.oa .st b,.oa .v{position:relative;z-index:1}.oa .st b{grid-area:1/1;justify-self:start;background:#fff;padding-right:6px}"
+       "@container (min-width:601px){.oa .vb .st{grid-template-columns:var(--a) 1fr}}@container (max-width:600px){.oa .vb .st b{grid-column:1/3}.oa .say{font-size:21px}.oa .big{font-size:22px}.oa h1{font-size:33px}.oa .lead{font-size:18px}.oa section{margin-top:52px}.oa .map{height:290px}.oa .tabs{gap:0 16px}.oa .tabs span{width:100%;padding:8px 0 0}.oa .why{--a:0px;--c:0px}.oa .tip{left:0}.oa .wf .st{padding:6px 0}.oa .wf .st b{padding:0 6px 2px 0}.oa .wf s{height:56px}.oa .ck{grid-template-columns:1fr auto;gap:6px 12px}.oa .ck .pic{grid-area:2/1/3/3}.oa .claim{padding:14px 16px}.oa .st{grid-template-columns:1fr auto;padding:9px 0}.oa .st b,.oa .v{position:relative;z-index:1}.oa .st b{grid-area:1/1;justify-self:start;background:#fff;padding-right:6px}"
        ".oa .st small{display:inline;margin-left:8px}.oa .v{grid-area:1/2;padding-left:8px}.oa .tr{grid-area:2/1/3/3;margin-top:5px}.oa .side.dn{padding-right:10px}.oa .side.up{padding-left:10px}.oa .side h4{font-size:15px}.oa .duo>div{grid-template-columns:1fr;gap:4px}.oa .slope{grid-template-columns:1fr 44px 1fr;gap:0 8px}.oa .slope li{font-size:15px}.oa .zone{font-size:15px}.oa .menu td{padding-right:16px}.oa .dots i{width:25px;height:25px}.oa .sw .st{grid-template-columns:1fr}.oa .sw .tr{grid-area:2/1;margin-top:0}}")

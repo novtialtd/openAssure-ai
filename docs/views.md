@@ -27,8 +27,8 @@ the wording.
 | `case.second_opinion()` | Does another method give the same reasons? | `sides`, `agreement` |
 | `case.tipping_points()` | What would flip the decision? (counterfactuals) | `map`, `line`, `before_after`, `combined` |
 
-Each view has buttons for its plots, and `why` also has buttons for its methods. To choose in code,
-name them: `case.why(method="lime", plot="bars")`. The numbers behind any view are in `.data`, and
+Name the plot you want and you see only that one: `case.why(method="lime", plot="bars")`. If you name no plot,
+each view has buttons for its plots, and `why` also has buttons for its methods. The numbers behind any view are in `.data`, and
 `.export_html("view.html")` saves it.
 
 | Method | Name in code | Works with |
@@ -39,6 +39,9 @@ name them: `case.why(method="lime", plot="bars")`. The numbers behind any view a
 | Integrated Gradients | `integrated_gradients` | PyTorch networks. Worked out by Captum. Needs the `captum` extra. |
 
 ## Read the results
+
+Plots of one decision or one text show the value on each mark: `+27` raised the chance by 27 percentage points, and
+`−8` lowered it by 8. Point at a mark, tap it, or move to it with the Tab key, and it says what it means in words.
 
 **Why** starts from the average of the past cases and ends at this case. Each detail raises or lowers
 the chance by some percentage points. LIME's reasons do not add up to the score, so it has no `steps` plot.
@@ -52,8 +55,7 @@ reasons matched it 87% of the time and shaky ones 64%. A model that has learned 
 Steady does not mean the decision is fair or correct.
 
 The `steps` plot goes from the average to this case, one detail at a time. The solid part of each step was there in all
-seven tries. The faded part was not. A step with no solid part pushed the other way in at least one try. Point at a
-step, or tap it, to read what it means. LIME has no `steps` plot, as in Why.
+seven tries. The faded part was not. A step with no solid part pushed the other way in at least one try. LIME has no `steps` plot, as in Why.
 
 If the decision itself changes in any of the tries, the answer is *Too close to call*. That is not a shaky reason: the
 case sits so near the limit that a person should review it before anyone gives a reason. `view.result` is `"steady"`,

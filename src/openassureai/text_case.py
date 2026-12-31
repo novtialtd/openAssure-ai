@@ -361,12 +361,12 @@ class TextCase:
     # Views
 
     def why(self, plot=None, method=None):
-        """Which words moved the answer. Plots: words, bars."""
-        methods = [method] if method else self._available()
+        """Which words moved the answer. Plots: words, bars. Name one to see only that plot."""
+        methods = [method] if method else [self.method] if plot else self._available()
         for m in methods:
             self.explanation(m)
-        notes = [] if method else list(self._skipped.values())
-        if not method and self._reader.network and not captum_available():
+        notes = [] if method or plot else list(self._skipped.values())
+        if not (method or plot) and self._reader.network and not captum_available():
             notes.append(ADD_CAPTUM)
         return text_views.why(self, methods, plot, notes)
 

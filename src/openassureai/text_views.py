@@ -5,7 +5,7 @@ from html import escape
 
 import pandas as pd
 
-from .views import CSS, NAMES, View, _bar, _choose, _dots, _label, _moved, _order, _page, _plots, _ranges, _table
+from .views import CSS, NAMES, View, _amount, _bar, _choose, _did, _dots, _label, _order, _page, _plots, _POINT, _ranges, _signed, _table, _value_bars
 
 SHOWN = 6
 
@@ -58,10 +58,8 @@ def _bars(case, values):
     rest = order[len(shown):]
     if rest:
         rows.append((f"The other {len(rest)} words", 100 * sum(values[i] for i in rest)))
-    most = max(abs(v) for _, v in rows) or 1
-    return "<div class='why flat'>" + "".join(
-        f"<div class='st'>{_label(n)}{_bar('up' if v > 0 else 'dn', 0, abs(v) / most * 100)}<span class='v'>{_moved(v)}</span></div>"
-        for n, v in rows) + "</div>"
+    what = f"the chance of {_q(case.target)}"
+    return _value_bars([(n, "", v, f"Hardly moved {what}." if _signed(v) == "0" else f"{_amount(v)}: it {_did(v, what)}.") for n, v in rows])
 
 
 def why(case, methods, plot, skipped):
@@ -78,7 +76,7 @@ def why(case, methods, plot, skipped):
         for method in methods:
             values = case.explanation(method).values
             plots = [("Highlighted words", "words", f"What each word did to the chance of {_q(case.target)}.", _coloured(case, values) + _key(case)),
-                     ("Ranked bars", "bars", f"The longer the bar, the more that word moved the chance of {_q(case.target)}.", _bars(case, values))]
+                     ("Ranked bars", "bars", f"The longer the bar, the more that word moved the chance of {_q(case.target)}. {_POINT.format('bar')}", _bars(case, values))]
             pages.append((NAMES[method], _plots("why", plots, plot, code, "" if method == case.method else f'method="{method}"') +
                           f"<p class='note'>{about[method]}</p>"))
         return (_choose("Method", pages) + f"<p class='note'>With every word hidden, the model gives {_q(target)} a chance of "
@@ -117,15 +115,18 @@ def shaky(case, results, mains, clear, side, plot):
     head = "Steady." if steady else "Shaky."
     rivals = list(dict.fromkeys([first, *counts.index, *ranked]))[:max(3, len(counts))]
     ranges = _ranges([(_name(case, i).replace("“", "").replace("”", ""),
-                       [100 * side * r[i] for r in results if i in r]) for i in rivals])
+                       [100 * side * r[i] for r in results if i in r]) for i in rivals], side)
     towards = f"towards {_q(case.target)}" if side > 0 else f"away from {_q(case.target)}"
     how = (f"We asked {tries} times: once as it is, {f'{ways} times with other ways of hiding words, and ' if ways else 'and '}"
            f"{tries - 1 - ways} times with one other word taken out. Steady means the same word came first "
            "every time, and the next word pushed at least 15% less. It does not mean the answer is right.")
 
+    asked = ["As it is"] + ["Words hidden another way"] * ways + ["One other word taken out"] * (tries - 1 - ways)
+
     def body(code):
-        plots = [("Dots", "dots", f"Each dot is one try. A filled dot means {name} was the main reason.", _dots(mains)),
-                 ("Ranges", "ranges", f"Each dot is one try. It shows how hard that word pushed {towards}.", ranges)]
+        plots = [("Dots", "dots", f"Each dot is one try. A filled dot means {name} was the main reason. {_POINT.format('dot')}",
+                  _dots(mains, [f"{way}: {_name(case, m)} was the main reason, {_amount(100 * r[m])}." for way, m, r in zip(asked, mains, results)])),
+                 ("Ranges", "ranges", f"Each dot is one try. It shows how hard that word pushed {towards}. {_POINT.format('row')}", ranges)]
         return (f"<p><b>{head}</b> {escape(rest)}</p>{f'<p>{advice}</p>' if advice else ''}{_plots('shaky_reasons', plots, plot, code)}"
                 f"<p class='note'>{how}</p>")
 

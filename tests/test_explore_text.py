@@ -102,7 +102,8 @@ def test_a_word_with_a_clear_lead_is_steady(tmp_path):
     assert len(view.data) == 7 and set(view.data.position) == {3}
     assert "Can you rely on the main word?" in case.report(tmp_path / "r.html").read_text(encoding="utf-8")
     for plot in ("dots", "ranges"):
-        assert "<script" not in case.shaky_reasons(plot=plot)._repr_html_()
+        html = case.shaky_reasons(plot=plot)._repr_html_()
+        assert "<script" not in html and "class='pick'" not in html
 
 
 def test_a_near_tie_is_shaky_even_when_the_same_word_wins_every_time():

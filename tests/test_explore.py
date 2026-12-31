@@ -100,6 +100,8 @@ def test_every_plot_is_offered_and_can_be_named():
             html = view._repr_html_()
             assert "<script" not in html and "nan" not in re.sub(r"<style>.*?</style>", "", html, flags=re.S)
             assert not view.data.empty
+            assert "class='pick'" not in html and html.count("In code:") == 1 and f'plot="{plot}"' in html  # Only the one asked for.
+        assert "class='pick'" in getattr(case, name)(*given)._repr_html_()
         with pytest.raises(ValueError):
             getattr(case, name)(*given, plot="pie")
 
@@ -166,6 +168,20 @@ def test_steps_are_solid_only_where_every_try_agreed():
     # What the page already says is not said again for each step.
     tips = re.findall(r"class='tip'>(.*?)</span>", html)
     assert not any(label in tip for tip in tips for label in case.labels.values()) and html.count("3 times with other past cases") == 1
+
+
+def test_every_mark_shows_its_value_and_explains_itself(case):
+    values = {f: 100 * v for f, v in case.explanation().values.items()}
+    first = max(values, key=lambda f: abs(values[f]))
+    for plot in ("steps", "bars", "tug"):
+        html = case.why(plot=plot)._repr_html_()
+        assert f">+{values[first]:.0f}<" in html and html.count("class='tip'") == html.count("tabindex='0'") >= len(values)
+    assert f"it raised the chance by {values[first]:.0f} points." in html and "In the 1 tries" not in case.why(plot="steps")._repr_html_()
+    views = [case.shaky_reasons(plot=p) for p in ("dots", "ranges")] + [case.second_opinion(plot="sides")]
+    views += [case.tipping_points("loan", "income", plot=p) for p in ("map", "line", "before_after")]
+    views.append(lending(limit=.52).tipping_points("loan", "income", plot="combined"))
+    for html in (v._repr_html_() for v in views):
+        assert html.count("class='tip") == html.count("tabindex='0'") >= 2
 
 
 def test_a_step_that_changes_direction_is_not_solid():
@@ -293,7 +309,7 @@ def test_report_draws_the_steps_once(tmp_path):
     case = lending()
     both = case.report(tmp_path / "a.html").read_text(encoding="utf-8").split("</style>", 1)[1]
     why = both.split("What moved the score")[1].split("</section>")[0]
-    assert re.search(r"class='i1' name='\w+' id='\w+' checked", why) and both.count("class='why wf'") == 1
+    assert ">Ranked bars<" in why and ">Steps<" not in why and both.count("class='why wf'") == 1
     alone = case.report(tmp_path / "b.html", ["why"]).read_text(encoding="utf-8").split("</style>", 1)[1]
     assert re.search(r"class='i0' name='\w+' id='\w+' checked", alone)
 

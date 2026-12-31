@@ -93,6 +93,7 @@
   "tests/test_explore.py::test_exact_shapley_matches_the_older_exact_method_with_words_and_missing_numbers": "standard",
   "tests/test_explore.py::test_exact_shapley_stops_when_it_would_be_too_slow": "standard",
   "tests/test_explore.py::test_groups_that_share_past_cases_say_so": "standard",
+  "tests/test_explore.py::test_every_mark_shows_its_value_and_explains_itself": "standard",
   "tests/test_explore.py::test_lime_has_no_steps_that_hold": "standard",
   "tests/test_explore.py::test_no_reason_is_checked_when_the_decision_flips": "standard",
   "tests/test_explore.py::test_no_reason_is_given_when_the_details_point_the_other_way": "standard",

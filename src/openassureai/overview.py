@@ -147,7 +147,7 @@ class Overview:
             raise ValueError("Permutation importance needs what really happened: explore_all(..., actual=outcomes)")
         if plot not in (None, "bars", "every_case") or (plot == "every_case" and method == "permutation"):
             raise ValueError("Permutation importance has one plot: bars" if method == "permutation" else "plot must be one of bars, every_case")
-        methods = [method] if method else [self.method] + (["permutation"] if self.happened is not None else [])
+        methods = [method] if method else [self.method] + (["permutation"] if self.happened is not None and not plot else [])
         return pages.relies_on(self, methods, plot)
 
     def main_reasons(self, decision="above"):

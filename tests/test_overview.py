@@ -118,9 +118,9 @@ def test_a_narrow_lead_is_not_called_the_answer():
 
 
 def test_plots_can_be_chosen(overview):
-    assert "class='i1' name" in page(overview.relies_on(plot="every_case"))
+    assert "class='pick'" not in page(overview.relies_on(plot="every_case")) and "class='pick'" in page(overview.relies_on())
     html = page(overview.relies_on(plot="every_case", method=overview.method))
-    assert html.count("<em") == 24 * 4 and "Every applicant" in html
+    assert html.count("<em") == 24 * 4 and "Each dot is one applicant" in html and "Every applicant" not in html
     assert "low values, the pale dots, mostly raise the chance, and high values mostly lower it" in html
     assert 'overview.relies_on(plot="every_case")' in html
 

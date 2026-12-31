@@ -224,12 +224,12 @@ class Case:
     # Views
 
     def why(self, plot=None, method=None):
-        """What moved the score. Plots: steps, bars, tug."""
-        methods = [method] if method else self._available()
+        """What moved the score. Plots: steps, bars, tug. Name one to see only that plot."""
+        methods = [method] if method else [self.method] if plot else self._available()
         for m in methods:
             self.explanation(m)
-        notes = [] if method else list(self._skipped.values())
-        if not method and self.is_network and not captum_available():
+        notes = [] if method or plot else list(self._skipped.values())
+        if not (method or plot) and self.is_network and not captum_available():
             notes.append(ADD_CAPTUM)
         return views.why(self, methods, plot, notes)
 
@@ -404,10 +404,10 @@ class Case:
         if not wanted or not set(wanted) <= set(VIEWS) or len(set(wanted)) != len(wanted):
             raise ValueError(f"views must be chosen from {', '.join(VIEWS)}")
         from . import views as pages
-        # Shaky Reasons opens with its own steps, so Why starts with the bars when both are on the page.
-        start = "bars" if "shaky_reasons" in wanted else None
+        # Shaky Reasons has the same steps, so Why leaves them out when both are on the page.
+        steps = "shaky_reasons" not in wanted
         made = {v: self.tipping_points(*change) if v == "tipping_points" else
-                (self.why(start, self.method) if v == "why" else getattr(self, v)()) for v in wanted}
+                (pages.why(self, [self.method], None, [], steps) if v == "why" else getattr(self, v)()) for v in wanted}
         return pages.write_report(self, path, made, title)
 
     def _repr_html_(self):
