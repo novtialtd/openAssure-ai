@@ -253,6 +253,12 @@ def _ranges(rows):
         "<p class='note'>Below 0 means it pushed the other way in that try.</p>" if low <= -.5 else "")
 
 
+def _signed(size):
+    """A move in points with its sign, such as +15."""
+    number = f"{abs(size):.0f}" if abs(size) >= .95 else f"{abs(size):.1f}"
+    return "0" if number == "0.0" else ("+" if size > 0 else "\u2212") + number
+
+
 def _held(sizes):
     """How much of the first size was there in every try. Nothing, if a try pushed the other way."""
     return min(abs(s) for s in sizes) if min(sizes) > 0 or max(sizes) < 0 else 0.
@@ -282,12 +288,11 @@ def _steps_that_hold(case, results, mains):
     dot = lambda value: f"<q style='left:{place(value):.2f}%'></q>"
     line = lambda value: f"<s style='left:{place(value):.2f}%'></s>"
     html = row(f"The average {case.noun}", "", dot(at[0]) + line(at[0]), f"{at[0]:.0f}%",
-               f"The average chance of {case.outcome} for the past cases is {at[0]:.0f}%. Start here and read down.")
+               f"The average chance of {case.outcome} among the past cases.")
     for (name, value, sizes), a, b in zip(rows, at, at[1:]):
         size, up, held = abs(sizes[0]), sizes[0] > 0, _held(sizes)
         kind, moved, solid = "up" if up else "dn", "raised" if up else "lowered", held / size if size else 0
-        number = f"{size:.0f}" if size >= .95 else f"{size:.1f}"
-        signed = "0" if number == "0.0" else ("+" if up else "\u2212") + number
+        signed = _signed(sizes[0])
         wide = abs(place(b) - place(a))
         # The number sits on the solid part when it fits there, otherwise beside the step.
         if wide * solid >= 13:
@@ -296,21 +301,16 @@ def _steps_that_hold(case, results, mains):
             label = f"<em class='n r {kind}t' style='left:{place(max(a, b)):.2f}%'>{signed}</em>"
         else:
             label = f"<em class='n l {kind}t' style='left:{place(min(a, b)):.2f}%'>{signed}</em>"
-        if signed == "0":
-            text = f"{name} hardly moved the chance."
-        else:
-            text = f"{signed} means {name} {moved} the chance by {number} point{'' if number == '1' else 's'}, from {a:.0f}% to {b:.0f}%."
-        least, most = _points(held), _points(max(abs(s) for s in sizes))
+        # The name is beside the step and the note says what the tries were, so neither is repeated here.
+        text = "Hardly moved the chance." if signed == "0" else (
+            f"{signed} point{'' if signed[1:] == '1' else 's'}: it {moved} the chance from {a:.0f}% to {b:.0f}%.")
+        least, most = sorted((_signed(min(sizes)), _signed(max(sizes))), key=lambda s: float(s.replace("\u2212", "-")), reverse=not up)
+        text += f" In the {tries} tries: " + (f"always {least}." if least == most else f"{least} to {most}.")
         if not held:
-            text += f" We asked {tries} times, and sometimes it did not push this way, so do not rely on it."
-        elif least == most:
-            text += f" We asked {tries} times, and it did about the same every time."
-        else:
-            text += f" We asked {tries} times. It always {moved} the chance, by {least} to {most} points."
+            text += " It changed direction, so do not rely on it."
         html += row(name, value, f"<i class='{kind} step' style='left:{place(min(a, b)):.2f}%;width:{wide:.2f}%;--s:{100 * solid:.1f}%'></i>"
                     f"{label}{line(b)}", "", text)
-    decided = "" if case.limit is None else f" The limit is {_limit(case)}. Result: {case.decision}."
-    html += row(f"This {case.noun}", "", dot(end), f"{end:.0f}%", f"Everything together gives a {end:.0f}% chance of {case.outcome}.{decided}")
+    html += row(f"This {case.noun}", "", dot(end), f"{end:.0f}%", f"The chance of {case.outcome}, after every step above.")
     return (f"<div class='why wf'>{_limit_line(case, low, high - low)}{html}</div><p class='key ks'><span><i class='gr'></i>Solid: held up in all "
             f"{tries} tries</span><span><i class='gr fade'></i>Faded: did not always hold</span></p>")
 
@@ -344,8 +344,8 @@ def shaky(case, method, results, mains, flips, result, plot):
     points = {f: [100 * side * r.values[f] for r in results] for f in rivals}
     verb = "raised" if side > 0 else "lowered"
     ranges = _ranges([(case.labels[f], p) for f, p in points.items()])
-    how = (f"We asked {tries} times: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases. "
-           "Steady means the answer does not depend on how we asked. It does not mean the decision is fair or correct.")
+    how = (f"The {tries} tries: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases. "
+           "Even a steady reason does not mean the decision is fair or correct.")
     if not case.separate_groups:
         how += " There were too few past cases for separate groups, so the groups share some."
 

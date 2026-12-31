@@ -149,8 +149,10 @@ def test_steps_are_solid_only_where_every_try_agreed():
         same = (sizes > 0).all() or (sizes < 0).all()
         assert share == pytest.approx(100 * sizes.abs().min() / abs(sizes[0]) if same else 0, abs=.06)
     first = 100 * case.explanation().values[order[0]]
-    assert f"+{first:.0f} means {case.labels[order[0]]} raised the chance by {first:.0f} points" in html and "Result: Declined." in html
-    assert html.count("class='tip'") == 6 and "The limit is 45%" in html
+    assert f"+{first:.0f} points: it raised the chance from " in html and html.count("class='tip'") == 6
+    # What the page already says is not said again for each step.
+    tips = re.findall(r"class='tip'>(.*?)</span>", html)
+    assert not any(label in tip for tip in tips for label in case.labels.values()) and html.count("3 times with other past cases") == 1
 
 
 def test_a_step_that_changes_direction_is_not_solid():
@@ -167,7 +169,7 @@ def test_steps_always_show_a_detail_that_came_first_in_some_try():
     tries = [Made(values={f: (10 - i) / 100 for i, f in enumerate(names)}, baseline=.1, prediction=.65)] * 2
     html = _steps_that_hold(case, tries, ["a", "j"])
     assert "<b>Detail j" in html and "<b>Detail g" not in html and "The other 3 details" in html
-    assert "limit" not in html and "<i>case" not in html
+    assert "always +10." in html and "limit" not in html and "<i>case" not in html
 
 
 def test_lime_has_no_steps_that_hold():
