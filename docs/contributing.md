@@ -27,7 +27,7 @@ python -m pytest -q -W error --require-full --verify-inventory
 The pages are in the `docs` folder. Every example marked `{run}` runs when the site is built, so the results you see are real.
 
 ```bash
-python -m pip install -e ".[shap,docs]"
+python -m pip install -e ".[shap,studio,evidence,docs]"
 python -m sphinx -W -b html docs site
 ```
 
