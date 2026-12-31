@@ -51,6 +51,10 @@ Steady is about the model, not the world. In 1,440 made-up cases where the true 
 reasons matched it 87% of the time and shaky ones 64%. A model that has learned the wrong thing can give a steady wrong reason.
 Steady does not mean the decision is fair or correct.
 
+If the decision itself changes in any of the tries, the answer is *Too close to call*. That is not a shaky reason: the
+case sits so near the limit that a person should review it before anyone gives a reason. `view.result` is `"steady"`,
+`"shaky"` or `"too_close"`. Without a limit, the same check is made against the average.
+
 **Second Opinion** compares two methods. Agreement is support, not proof: both could be misled by the same model.
 
 **Tipping Points** changes one number at a time, within the range seen in past cases. Name the details
@@ -154,7 +158,8 @@ overview.report("overview.html")
 | `overview.main_reasons()` | What were people declined for, and which of those reasons hold up? | one |
 
 - **Main reasons** shows the main reason for each case at or above the limit. Each one goes through Shaky Reasons,
-  and gets the same answer as `explore` gives for that case alone. Use `decision="below"` for the other cases.
+  and gets the same answer as `explore` gives for that case alone. Shaky reasons and decisions that are too close to
+  call are counted apart, because they need different things: more than one reason, or a person's review. Use `decision="below"` for the other cases.
   If another reason is close behind the most common one, the page says so.
 - **The order** is checked by splitting the cases at random into two halves. The page says how many places match.
 - **Permutation importance** appears when you pass `actual`, what really happened to each case. It asks what the

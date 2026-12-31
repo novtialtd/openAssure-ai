@@ -113,8 +113,29 @@ def test_a_clear_reason_is_steady_and_a_close_one_is_shaky():
     level = x[["loan", "debts"]].mean()
     close = pd.DataFrame([{"income": 60., "loan": level.loan + 20, "debts": level.debts + 30, "age": 0.}])
     shaky = explore(Line(), x, close, target="missed", limit=.05).shaky_reasons()
-    assert not shaky.steady and shaky.data.main_reason.nunique() > 1
+    assert not shaky.steady and shaky.result == "shaky" and shaky.data.main_reason.nunique() > 1
     assert "Do not rely on one main reason" in shaky._repr_html_()
+
+
+def test_a_decision_that_flips_is_too_close_to_call_not_shaky():
+    # The chance is .4 - .04 + .15 + .08 + .01 = .60, so a limit just under it flips with 5% changes.
+    chance = float(Line().predict_proba(ROW)[0, 1])
+    view = lending(limit=chance - .0005).shaky_reasons()
+    html = view._repr_html_()
+    flips = int((view.data.chance < chance - .0005).sum())
+    assert flips and view.result == "too_close" and not view.steady
+    assert view.summary.startswith("Too close to call") and f"the decision changed {flips} of the 6 times" in view.summary
+    assert "A person should review this applicant" in html and "Name them together" not in html
+    assert f"aria-label='{7 - flips} of 7'" in html and "the result was the same: Declined" in html
+
+
+def test_a_score_near_the_average_is_too_close_without_a_limit():
+    x = past()
+    near = pd.DataFrame([x.mean()]) + .3
+    view = explore(Line(), x, near, target="missed").shaky_reasons()
+    assert view.result == "too_close" and "close to the average" in view.summary
+    assert "review" not in view._repr_html_() and "limit" not in view.summary
+    assert explore(Line(), x, ROW, target="missed").shaky_reasons().result != "too_close"
 
 
 def test_groups_that_share_past_cases_say_so():

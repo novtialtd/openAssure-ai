@@ -63,6 +63,7 @@ def test_each_case_gets_the_answer_it_gets_on_its_own(overview):
         view = alone.shaky_reasons()
         assert one.chance == pytest.approx(alone.chance)
         assert (one.main_reason, bool(one.steady)) == (alone.main_reason, view.steady)
+        assert one.result == view.result
         assert one.same_in == f"{list(view.data['main_reason']).count(alone.main_reason)} of 7"
 
 
@@ -74,6 +75,21 @@ def test_every_case_is_counted_once(overview):
     assert above.title == "What were applicants declined for?" and below.title == "What were applicants approved for?"
     people = [int(n) for n in re.findall(r"class='v'>(\d+) applicants?<", page(above))]
     assert sum(people) == above.total and f"{above.steady} of the {above.total}" in str(above) or above.steady == above.total
+
+
+def test_flipped_decisions_are_counted_apart_from_shaky_reasons(tmp_path):
+    chance = pd.Series(Line().predict_proba(NEW)[:, 1], NEW.index)
+    near = NEW.loc[(chance - .45).abs().sort_values().index[:30]]
+    close = explore_all(Line(), PAST, near, max_cases=30, **WORDING)
+    view = close.main_reasons()
+    html = page(view)
+    assert view.too_close and view.steady + view.shaky + view.too_close == view.total
+    assert (view.data["result"] == "too_close").sum() == view.too_close and not view.data.loc[view.data["result"] == "too_close", "steady"].any()
+    assert f"{view.too_close} {'is' if view.too_close == 1 else 'are'} too close to call" in view.summary
+    assert ("give more than one reason" in view.summary) == bool(view.shaky)
+    widths = sum(float(w) for w in re.findall(r"<i class='(?:ink|sh|sh all|mute)' style='left:[\d.]+%;width:([\d.]+)%", html))
+    assert widths / 100 * view.data["main_reason"].value_counts().iloc[0] == pytest.approx(view.total, abs=.05)
+    assert f"For {view.too_close}, the decision itself changes" in close.report(tmp_path / "o.html").read_text(encoding="utf-8")
 
 
 def test_permutation_importance_uses_what_happened(overview):

@@ -234,7 +234,7 @@ def _lime_warning(case, found):
 # Shaky Reasons
 
 def _dots(mains):
-    """One dot for each try, filled when the first answer came back."""
+    """One dot for each try, filled when it matched the first."""
     same = mains.count(mains[0])
     return (f"<p class='dots' role='img' aria-label='{same} of {len(mains)}'>" +
             "".join(f"<i{'' if m == mains[0] else ' class=no'}></i>" for m in sorted(mains, key=lambda m: m != mains[0])) + "</p>")
@@ -253,20 +253,31 @@ def _ranges(rows):
         "<p class='note'>Below 0 means it pushed the other way in that try.</p>" if low <= -.5 else "")
 
 
-def shaky(case, method, results, mains, plot):
+def shaky(case, method, results, mains, flips, result, plot):
     first, tries = mains[0], len(mains)
     counts = pd.Series(mains).value_counts()
-    steady = len(counts) == 1
-    name = case.labels[first]
-    if steady:
+    name, side = case.labels[first], case._side(results[0].prediction, results[0].baseline)
+    advice, dots = "", _dots(mains)
+    meaning = f"A filled dot means {name} was the main reason."
+    if result == "too_close":
+        if case.limit is None:
+            stayed = f"{'above' if side > 0 else 'below'} the average"
+            changed = f"The chance is {100 * case.chance:.0f}%, close to the average, and it changed sides"
+            advice = f"Do not give a main reason for this score. It is not clearly {stayed}."
+        else:
+            stayed = case.decision
+            changed = f"The chance is {100 * case.chance:.0f}%, the limit is {_limit(case)}, and the decision changed"
+            advice = f"Do not give a main reason yet. A person should review this {case.noun} first."
+        summary = f"Too close to call. {changed} {flips} of the {tries - 1} times we asked again."
+        dots = _dots([case._side(r.prediction, r.baseline) for r in results])
+        meaning = f"A filled dot means the result was the same: {stayed}."
+    elif result == "steady":
         summary = f"Steady. {name} was the main reason all {tries} times."
     else:
         others = [f for f in counts.index if f != first]
         summary = (f"Shaky. {name} was the main reason {counts[first]} of {tries} times. " +
                    ", ".join(f"{case.labels[f]} {counts[f]}" for f in others) + ".")
-    advice = "" if steady else "<p>Do not rely on one main reason here. Name them together.</p>"
-    dots = _dots(mains)
-    side = case._side(results[0].prediction, results[0].baseline)
+        advice = "Do not rely on one main reason here. Name them together."
     rivals = list(dict.fromkeys([first, *counts.index, *sorted(case.features, key=lambda f: -side * results[0].values[f])]))[:max(3, len(counts))]
     points = {f: [100 * side * r.values[f] for r in results] for f in rivals}
     verb = "raised" if side > 0 else "lowered"
@@ -278,17 +289,17 @@ def shaky(case, method, results, mains, plot):
 
     def body(code):
         head, rest = summary.split(". ", 1)
-        plots = [("Dots", "dots", f"Each dot is one try. A filled dot means {name} was the main reason.", dots),
+        plots = [("Dots", "dots", f"Each dot is one try. {meaning}", dots),
                  ("Ranges", "ranges", f"Each dot is one try. It shows how much that detail {verb} the chance.", ranges)]
         given = "" if method == case.method else f'method="{method}"'
-        return f"<p><b>{escape(head)}.</b> {escape(rest)}</p>{advice}{_plots('shaky_reasons', plots, plot, code, given)}<p class='note'>{how}</p>"
+        return f"<p><b>{escape(head)}.</b> {escape(rest)}</p>{f'<p>{escape(advice)}</p>' if advice else ''}{_plots('shaky_reasons', plots, plot, code, given)}<p class='note'>{how}</p>"
 
     if plot not in (None, "dots", "ranges"):
         raise ValueError("plot must be one of dots, ranges")
     data = pd.DataFrame([{"try": i, "main_reason": m, "chance": r.prediction, **{f: r.values[f] for f in case.features}}
                          for i, (m, r) in enumerate(zip(mains, results), 1)])
     view = View("shaky_reasons", "Shaky Reasons", summary, body, data)
-    view.steady = steady
+    view.steady, view.result = result == "steady", result
     return view
 
 

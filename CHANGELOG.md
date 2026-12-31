@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: Shaky Reasons and `overview.main_reasons()` gave the wrong advice when the decision itself changed on asking again. They said to name more than one reason, though some of those were reasons for the opposite decision. These cases are now **Too close to call**, with advice to have a person review them. The view has a new `result`, and the table from `main_reasons()` has a new `result` column. `steady` works as before, except that a case whose decision changed is never steady.
+
 ## 2.0.0rc19
 
 - New: `explore` shows one decision from four sides. **Why** shows what moved the score. **Shaky Reasons** asks again to see whether the main reason holds up. **Second Opinion** compares two methods. **Tipping Points** finds what would flip the decision. Each has a choice of plots, and `case.report()` writes a page that needs no code to read. See `docs/views.md`.

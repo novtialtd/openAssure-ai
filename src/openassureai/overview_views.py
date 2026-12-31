@@ -204,10 +204,11 @@ def _close(counts):
 def main_reasons(overview, decision, answers):
     word = overview.above if decision == "above" else overview.below
     title = f"What were {many(overview.noun)} {word.lower()} for?" if overview.named_decision and word.lower().endswith("ed") else f"Main reasons: {word}"
-    total, steady = len(answers), int(answers["steady"].sum())
+    total = len(answers)
+    steady, shaky, near = (int((answers["result"] == r).sum()) for r in ("steady", "shaky", "too_close"))
     counts = answers["main_reason"].value_counts()
     counts = counts.loc[sorted(counts.index, key=lambda f: (-counts[f], overview.features.index(f)))]
-    used, shaky = len(overview.used), total - steady
+    used = len(overview.used)
     if not total:
         summary, rest = f"None of the {_count(used, overview.noun)} had this decision.", ""
     else:
@@ -217,29 +218,37 @@ def main_reasons(overview, decision, answers):
         close = [overview.labels[f] for f in _close(counts)] if len(first) == 1 else []
         if close:
             summary += f" {_and(close)} {'is' if len(close) == 1 else 'are'} close enough that another group could put {'it' if len(close) == 1 else 'one of them'} first."
-        rest = ("Every main reason is steady." if not shaky else f"{steady} of the {total} main reasons are steady. "
-                f"For the other {shaky if shaky > 1 else 'one'}, give more than one reason.")
+        rest = "Every main reason is steady." if steady == total else f"{steady} of the {total} main reasons are steady."
+        if shaky:
+            rest += f" {shaky} {'is' if shaky == 1 else 'are'} shaky: give more than one reason."
+        if near:
+            rest += (f" {near} {'is' if near == 1 else 'are'} too close to call: small changes flip the decision, "
+                     f"so a person should review {'it' if near == 1 else 'them'}.")
 
     def body(code):
         if not total:
             return f"<p>{escape(summary)}</p>"
-        firm = answers.loc[answers["steady"].astype(bool), "main_reason"].value_counts()
+        parts = pd.crosstab(answers["main_reason"], answers["result"])
         shown, most, rows = list(counts.index[:8]), counts.iloc[0], ""
         for f in shown:
-            a, b = firm.get(f, 0) / most * 100, (counts[f] - firm.get(f, 0)) / most * 100
-            bars = (f"<i class='ink' style='left:0;width:{a:.2f}%'></i>" if a else "") + (
-                f"<i class='sh{'' if a else ' all'}' style='left:{a:.2f}%;width:{b:.2f}%'></i>" if b else "")
+            bars, left = "", 0.
+            for result, look in (("steady", "ink"), ("shaky", "sh"), ("too_close", "mute")):
+                wide = parts.at[f, result] / most * 100 if result in parts else 0
+                if wide:
+                    bars += f"<i class='{look}{' all' if look == 'sh' and not left else ''}' style='left:{left:.2f}%;width:{wide:.2f}%'></i>"
+                    left += wide
             rows += f"<div class='st'>{_label(overview.labels[f])}<span class='tr'>{bars}</span><span class='v'>{_count(int(counts[f]), escape(overview.noun))}</span></div>"
-        left = counts.iloc[8:]
-        more = f"<p class='note'>{len(left)} other details were the main reason for {_count(int(left.sum()), escape(overview.noun))}.</p>" if len(left) else ""
+        others = counts.iloc[8:]
+        more = f"<p class='note'>{len(others)} other details were the main reason for {_count(int(others.sum()), escape(overview.noun))}.</p>" if len(others) else ""
         given = "" if decision == "above" else 'decision="below"'
         command = f"<p class='cmd'>In code: <code>overview.main_reasons({given})</code></p>" if code else ""
         return (f"<p><b>{escape(summary)}</b> {rest}</p><p class='cap'>The main reason for each {escape(overview.noun)}, checked with Shaky Reasons.</p>"
                 f"<div class='why flat'>{rows}</div><p class='key ks'><span><i class='ink'></i>Steady: the same main reason every time</span>"
-                f"<span><i class='sh all'></i>Shaky: it changed, so do not name it alone</span></p>{more}{command}")
+                f"<span><i class='sh all'></i>Shaky: it changed, so do not name it alone</span>"
+                f"<span><i class='mute'></i>Too close to call: the decision itself changed</span></p>{more}{command}")
 
     view = View("main_reasons", title, f"{summary} {rest}".strip(), body, answers)
-    view.total, view.steady, view.word = total, steady, word
+    view.total, view.steady, view.shaky, view.too_close, view.word = total, steady, shaky, near, word
     return view
 
 
@@ -258,12 +267,14 @@ def write_report(overview, path, relies, reasons, title):
     title = title or f"What this {overview.name} relies on"
     lead = f"Mostly {_and([f'<b>{escape(t)}</b>' for t in relies.top])}."
     if reasons is not None:
-        total, shaky = reasons.total, reasons.total - reasons.steady
+        total = reasons.total
         side = escape(reasons.word.lower()) if overview.named_decision else f"{'at or above' if reasons.word == overview.above else 'below'} the limit"
         lead += f" Of {_count(len(overview.used), escape(overview.noun))}, {total} {'was' if total == 1 else 'were'} {side}"
         lead += f" (the limit is {_limit(overview)})." if overview.named_decision else f" of {_limit(overview)}."
-        if shaky:
-            lead += f" For {shaky} of those, the main reason changes when we ask again."
+        if reasons.shaky:
+            lead += f" For {reasons.shaky} of those, the main reason changes when we ask again."
+        if reasons.too_close:
+            lead += f" For {reasons.too_close}, the decision itself changes, so a person should review {'it' if reasons.too_close == 1 else 'them'}."
     parts = "".join(f"<section><h2>{escape(v.title)}</h2>{v._body(False)}</section>" for v in (relies, reasons) if v is not None)
     about = ("<section><p class='note'>An overview describes the model, not the world. A detail that matters here is not proven to cause "
              f"{escape(overview.outcome)}.</p><p class='note'>Made with OpenAssure AI</p></section>")

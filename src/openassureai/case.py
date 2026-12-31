@@ -209,6 +209,18 @@ class Case:
             self._repeats[method] = results
         return self._repeats[method]
 
+    def _holds_up(self, method):
+        """The tries, the main reason in each, how many landed on the other side, and what that means.
+
+        A try on the other side of the limit gives a reason for the opposite decision. That is not a
+        second reason for this one, so such a case is too close to call rather than shaky.
+        """
+        results = self._ask_again(method)
+        mains = [self._main(r) for r in results]
+        sides = [self._side(r.prediction, r.baseline) for r in results]
+        flips = sum(side != sides[0] for side in sides)
+        return results, mains, flips, "too_close" if flips else "steady" if len(set(mains)) == 1 else "shaky"
+
     # Views
 
     def why(self, plot=None, method=None):
@@ -224,8 +236,7 @@ class Case:
     def shaky_reasons(self, plot=None, method=None):
         """Whether the main reason stays the same when asked again. Plots: dots, ranges."""
         method = method or self.method
-        results = self._ask_again(method)
-        return views.shaky(self, method, results, [self._main(r) for r in results], plot)
+        return views.shaky(self, method, *self._holds_up(method), plot)
 
     def second_opinion(self, first=None, second=None, plot=None):
         """Whether another method gives the same reasons. Plots: sides, agreement."""

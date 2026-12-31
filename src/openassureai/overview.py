@@ -164,12 +164,12 @@ class Overview:
             chosen = [i for i, chance in enumerate(self.chances) if (chance >= self.limit) == (decision == "above")]
 
             def ask(i):
-                mains = [made[i]._main(r) for r in made[i]._ask_again(self.method)]
+                _, mains, _, result = made[i]._holds_up(self.method)
                 return {"case": self.index[self.used.index[i]], "chance": self.chances[i], "main_reason": mains[0],
-                        "steady": len(set(mains)) == 1, "same_in": f"{mains.count(mains[0])} of {len(mains)}"}
+                        "steady": result == "steady", "result": result, "same_in": f"{mains.count(mains[0])} of {len(mains)}"}
 
             rows = self._each(chosen, ask, f"Checking {len(chosen)} main reasons")
-            self._answers[decision] = pd.DataFrame(rows, columns=["case", "chance", "main_reason", "steady", "same_in"])
+            self._answers[decision] = pd.DataFrame(rows, columns=["case", "chance", "main_reason", "steady", "result", "same_in"])
         return pages.main_reasons(self, decision, self._answers[decision])
 
     def report(self, path, *, decision="above", title=None):
