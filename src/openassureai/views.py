@@ -185,7 +185,7 @@ def _value_bars(rows):
     most = max(abs(r[2]) for r in rows) or 1
     html = ""
     for name, value, size, text in rows:
-        kind, wide = "up" if size > 0 else "dn", abs(size) / most * 100
+        kind, wide = "mute" if _signed(size) == "0" else "up" if size > 0 else "dn", abs(size) / most * 100
         number = (f"<em class='n in' style='left:{wide / 2:.2f}%'>{_signed(size)}</em>" if wide >= 13 else
                   f"<em class='n r {kind}t' style='left:{wide:.2f}%'>{_signed(size)}</em>")
         html += _row(name, value, f"<i class='{kind}' style='left:0;width:{wide:.2f}%'></i>{number}", text)
