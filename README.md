@@ -71,6 +71,7 @@ case.why()              # What moved the score: SHAP, exact Shapley or LIME
 case.shaky_reasons()    # Does the main reason hold up when asked again?
 case.second_opinion()   # Does another method agree?
 case.tipping_points()   # What would flip the decision?
+case.check_claim()      # Can you give this reason, and stand behind it?
 case.report("report.html")
 ```
 

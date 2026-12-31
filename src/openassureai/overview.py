@@ -86,7 +86,7 @@ class Overview:
         one = copy(self._first)
         one.row = self.used.iloc[[place]].reset_index(drop=True)
         one.chance = float(self.chances[place])
-        one._found, one._skipped, one._repeats = {}, {}, {}
+        one._found, one._skipped, one._repeats, one._swapped = {}, {}, {}, None
         return one
 
     def _each(self, items, work, doing):

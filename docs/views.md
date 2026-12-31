@@ -66,6 +66,28 @@ that can really change: `case.tipping_points("loan_amount", "debt_payments")`. I
 change is realistic. For rules about what may change, use
 [`optimize_counterfactuals`](optimization.md).
 
+## Check a reason before you give it
+
+```python
+case.check_claim()                  # the main reason
+case.check_claim("loan_amount")     # a reason someone else gave
+```
+
+This checks one sentence, such as "Declined mainly because of Monthly income", and gives a verdict in `view.verdict`:
+
+| Verdict | In code | When |
+|---|---|---|
+| Say it | `say` | The reason came first in all seven tries, and taking it away changed the score most. |
+| Say it with care | `care` | Only one of those two is true. Give another reason as well. |
+| Do not say it | `do_not_say` | Neither is true, or the details taken together pushed the other way. |
+| Too close to call | `too_close` | The decision itself changed in at least one try. |
+
+To take a detail away, its value is swapped for the one in each of up to 200 past cases, and the scores are averaged.
+When details go together, such as income and savings, some of those swaps are unlikely in real life.
+
+**How often "Say it" is right has not been tested yet**, and the page says so. A verdict describes the model, not whether
+the decision is fair or correct. It needs a `limit`. `.export_html("claim.html")` saves the page.
+
 ## Share it
 
 ```python

@@ -33,6 +33,15 @@ class Words:
         return np.column_stack((1 - p, p))
 
 
+class Only:
+    """One detail."""
+    classes = [0, 1]
+
+    def predict_proba(self, x):
+        p = .1 + .2 * x["size"].to_numpy(dtype=float)
+        return np.column_stack((1 - p, p))
+
+
 def past(rows=900):
     rng = np.random.default_rng(3)
     return pd.DataFrame({c: rng.integers(0, 60, rows).astype(float) for c in WEIGHTS})
@@ -44,6 +53,10 @@ ROW = pd.DataFrame([{"income": 10., "loan": 50., "debts": 40., "age": 20.}])
 def lending(**options):
     options = {"limit": .45, "outcome": "missed payments", "noun": "applicant", "above": "Declined", "below": "Approved", **options}
     return explore(Line(), past(), ROW, target="missed", **options)
+
+
+def lending_row(**values):
+    return explore(Line(), past(), ROW.assign(**values), target="missed", limit=.45, noun="applicant", above="Declined", below="Approved")
 
 
 @pytest.fixture(scope="module")
@@ -274,6 +287,82 @@ def test_report_opens_with_no_more_than_the_check_supports(tmp_path):
     assert "too close to call" in near and "a person should review this applicant" in near and "main reason" not in near
     average = lead(explore(Line(), x, pd.DataFrame([x.mean()]) + .3, target="missed"))
     assert "too close to the average" in average and "main reason was" not in average
+
+
+def test_report_draws_the_steps_once(tmp_path):
+    case = lending()
+    both = case.report(tmp_path / "a.html").read_text(encoding="utf-8").split("</style>", 1)[1]
+    why = both.split("What moved the score")[1].split("</section>")[0]
+    assert re.search(r"class='i1' name='\w+' id='\w+' checked", why) and both.count("class='why wf'") == 1
+    alone = case.report(tmp_path / "b.html", ["why"]).read_text(encoding="utf-8").split("</style>", 1)[1]
+    assert re.search(r"class='i0' name='\w+' id='\w+' checked", alone)
+
+
+def test_a_claim_that_holds_can_be_said():
+    case = explore(Line(), past(), ROW.assign(income=0., loan=30., debts=30.), target="missed", limit=.4, above="Declined")
+    view = case.check_claim()
+    assert view.verdict == "say" and view.reason == "income" and all(view.checks.values())
+    for f, w in WEIGHTS.items():  # In a straight line, the average without a detail is known.
+        assert view.without[f] == pytest.approx(case.chance - w * (case.row[f][0] - case.used[f].mean()), abs=1e-9)
+    html = view._repr_html_()
+    assert "“Declined mainly because of Income.”" in html and "You can give Income as the main reason" in html
+    assert "has not been tested yet" in html and "<script" not in html and len(view.data) == 7
+
+
+def test_a_wrong_claim_is_not_backed():
+    case = explore(Line(), past(), ROW.assign(income=0., loan=30., debts=30.), target="missed", limit=.4)
+    weak = case.check_claim("age")
+    assert weak.verdict == "do_not_say" and not weak.checks["comes_first"] and not weak.checks["drives_score"]
+    assert 'case.check_claim(\'age\')' in weak._repr_html_()
+    x = past()
+    other_way = explore(Line(), x, ROW.assign(income=60., loan=60., debts=60.), target="missed", limit=.2).check_claim("income")
+    assert other_way.verdict == "do_not_say" and "pushed towards the opposite decision" in other_way.summary
+
+
+def test_a_shaky_reason_is_said_with_care():
+    x = past()
+    level = x[["loan", "debts"]].mean()
+    close = pd.DataFrame([{"income": 30., "loan": level.loan + 20, "debts": level.debts + 30, "age": 0.}])
+    case = explore(Line(), x, close, target="missed", limit=.4)
+    view = case.check_claim()
+    assert view.verdict == "care" and view.checks["drives_score"] and not view.checks["comes_first"]
+    other = {"loan": "Debts", "debts": "Loan"}[view.reason]
+    assert f"Name {other} as well" in view.summary
+
+
+def test_no_reason_is_checked_when_the_decision_flips():
+    view = lending(limit=float(Line().predict_proba(ROW)[0, 1]) - .0005).check_claim()
+    html = view._repr_html_()
+    assert view.verdict == "too_close" and "a person should review this applicant" in html
+    assert "Does this reason come first?" not in html and "The decision changed" in html
+
+
+def test_claims_work_for_the_other_decision_and_odd_tables(tmp_path):
+    good = lending_row(income=60., loan=10., debts=10.).check_claim()
+    assert good.verdict == "say" and good.summary.startswith("“Approved mainly because of Income.”")
+    x = pd.DataFrame({"kind": ["a", "b", "c", "a"] * 60, "size": [1., np.nan, 3., 2.] * 60})
+    row = pd.DataFrame([{"kind": "b", "size": np.nan}])
+    odd = explore(Words(), x, row, target=1, limit=.4, labels={"kind": "<b>Kind"})
+    view = odd.check_claim("kind")
+    assert view.without["kind"] == pytest.approx(.4 + .2 * (odd.used["kind"] == "b").mean(), abs=1e-9)  # The size stays blank.
+    assert "<b>Kind" not in view.export_html(tmp_path / "claim.html").read_text(encoding="utf-8")
+    one = explore(Only(), x[["size"]].fillna(0), pd.DataFrame([{"size": 3.}]), target=1, limit=.35).check_claim()
+    assert one.verdict in ("say", "too_close") and one._repr_html_()
+
+
+def test_no_reason_is_given_when_the_details_point_the_other_way():
+    # 60% is worse than the average of about 45%, and approved only because the limit is 90%.
+    view = lending(limit=.9).check_claim()
+    assert view.verdict == "do_not_say" and not view.checks["points_this_way"]
+    assert "Taken together, the details pushed the other way" in view.summary
+    assert "Does this reason come first?" not in view._repr_html_()
+
+
+def test_claims_need_a_limit_and_a_known_detail(case):
+    with pytest.raises(ValueError, match="limit"):
+        lending(limit=None, above=None, below=None).check_claim()
+    with pytest.raises(ValueError, match="Unknown detail"):
+        case.check_claim("height")
 
 
 def test_without_a_limit_there_are_no_tipping_points(tmp_path):

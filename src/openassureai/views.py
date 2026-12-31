@@ -370,6 +370,90 @@ def shaky(case, method, results, mains, flips, result, plot):
     return view
 
 
+# Check the claim
+
+VERDICTS = {"say": "Say it", "care": "Say it with care", "do_not_say": "Do not say it", "too_close": "Too close to call"}
+_TRIES = ["As it is"] + ["Numbers changed"] * 3 + ["Other past cases"] * 3
+
+
+def _check(name, passed, picture, text):
+    said = "Held up" if passed else "Did not hold up"
+    return (f"<div class='ck h' tabindex='0' role='img' aria-label='{escape(f'{name} {said}. {text}')}'><b>{escape(name)}</b><div class='pic'>{picture}</div>"
+            f"<strong{'' if passed else ' class=bad'}>{said}</strong><span class='tip'>{escape(text)}</span></div>")
+
+
+def _count_dots(yes):
+    return ("<span class='seven'>" + "".join(f"<i{'' if y else ' class=no'}></i>" for y in sorted(yes, reverse=True)) +
+            f"<span>{sum(yes)} of {len(yes)}</span></span>")
+
+
+def claim(case, reason, results, mains, without):
+    """A claim about one reason, a verdict on it, and the checks behind the verdict."""
+    side, name, tries = 1 if case.chance >= case.limit else -1, case.labels[reason], len(results)
+    chances = [r.prediction for r in results]
+    same = [(c >= case.limit) == (side > 0) for c in chances]
+    first = [m == reason for m in mains]
+    # How far the score moves away from the decision when a detail is taken away.
+    lost = {f: side * (case.chance - without[f]) for f in case.features}
+    rival = max((f for f in case.features if f != reason), key=lost.get, default=None)
+    checks = {"same_decision": all(same), "comes_first": all(first),
+              "drives_score": lost[reason] > 0 and (rival is None or lost[reason] >= lost[rival])}
+    # A case can stay under the limit and still be worse than average. Then nothing in it explains the decision.
+    average = results[0].baseline
+    checks["points_this_way"] = side * (case.chance - average) > 0
+    passed = checks["comes_first"] + checks["drives_score"]
+    verdict = "too_close" if not all(same) else "do_not_say" if not checks["points_this_way"] else ("do_not_say", "care", "say")[passed]
+    others = [f for f in pd.Series(mains).value_counts().index if f != reason]
+    if verdict == "too_close":
+        lead = f"Do not give a reason yet. The decision itself changed when we asked again, so a person should review this {case.noun}."
+    elif not checks["points_this_way"]:
+        lead = (f"Do not give a main reason. Taken together, the details pushed the other way: the chance is {100 * case.chance:.0f}%, "
+                f"and the average is {100 * average:.0f}%. The decision comes from where the limit is set: {_limit(case)}.")
+    elif verdict == "say":
+        lead = f"You can give {name} as the main reason."
+    elif verdict == "care":
+        lead = f"Do not give {name} as the only reason. Name {case.labels[others[0] if others else rival]} as well."
+    else:
+        lead = f"Do not give {name} as the main reason. "
+        lead += ("It pushed towards the opposite decision." if side * results[0].values[reason] < 0 else f"{case.labels[rival]} matters more.")
+    said = f"{case.decision} mainly because of {name}."
+
+    def body(code):
+        low, high = 100 * min(chances), 100 * max(chances)
+        rows = _check("Is the decision the same?", all(same), _count_dots(same),
+                      f"A filled dot is a try that also gave: {case.decision}. The chance ranged from {low:.0f}% to {high:.0f}%, and the limit is {_limit(case)}.")
+        if all(same) and checks["points_this_way"]:  # Otherwise there is no reason for this decision to check.
+            rows += _check("Does this reason come first?", all(first), _count_dots(first),
+                           f"A filled dot is a try where {name} was the strongest reason." +
+                           (f" In the others, it was {' or '.join(case.labels[f] for f in others)}." if others else ""))
+            bar = lambda label, value, kind: (f"<p><span>{escape(label)}</span><u><i class='{kind}' style='width:{100 * value:.1f}%'></i>"
+                                              f"<s style='left:{100 * case.limit:.1f}%'></s></u><em>{100 * value:.0f}%</em></p>")
+            bars = bar("As it is", case.chance, "gr") + bar(f"Without {name}", without[reason], "up" if side > 0 else "dn")
+            text = f"We swapped {name} for its value in each of {len(case.used):,} past cases and averaged the scores. The dashed line is the limit."
+            if rival is not None:
+                bars += bar(f"Without {case.labels[rival]}", without[rival], "mute")
+                text += (" No other detail mattered more." if checks["drives_score"] else
+                         " It did not help this decision." if lost[reason] <= 0 else f" {case.labels[rival]} mattered more.")
+            rows += _check("Does it really drive the score?", checks["drives_score"], f"<div class='aw'>{bars}</div>", text)
+        given = "" if reason == mains[0] else repr(reason)
+        command = f"<p class='cmd'>In code: <code>case.check_claim({escape(given, quote=False)})</code></p>" if code else ""
+        proof = _table(["Try", "Chance", "First reason", f"{escape(name)}, points"],
+                       [[t, f"{100 * c:.1f}%", escape(case.labels[m]) if s else "The decision changed", f"{100 * r.values[reason]:.1f}"]
+                        for t, c, s, m, r in zip(_TRIES, chances, same, mains, results)])
+        return (f"<div class='cl'><div class='claim'><p>“{escape(said)}”</p><p class='verd'>{VERDICTS[verdict]}</p><p>{escape(lead)}</p></div>"
+                f"<h3>The reasons</h3><p class='note'>Point at a step, or tap it, to see what it means.</p>{_steps_that_hold(case, results, [*mains, reason])}"
+                f"<h3>The checks</h3>{rows}<details><summary>Evidence for scientists</summary>{proof}"
+                f"<p class='note'>Reasons: {NAMES[case.method]}, compared with {len(case.used):,} past cases. Numbers were changed at random by about 5%.</p></details>{command}"
+                "<p class='note'>A verdict describes the model, not whether the decision is fair or correct. "
+                "How often “Say it” is right has not been tested yet.</p></div>")
+
+    data = pd.DataFrame([{"try": i, "what_changed": t, "chance": c, "same_decision": s, "first_reason": m, "contribution": r.values[reason]}
+                         for i, (t, c, s, m, r) in enumerate(zip(_TRIES, chances, same, mains, results), 1)])
+    view = View("check_claim", "Can you say this, and stand behind it?", f"“{said}” {VERDICTS[verdict]}. {lead}", body, data)
+    view.verdict, view.reason, view.checks, view.without = verdict, reason, checks, dict(without)
+    return view
+
+
 # Second Opinion
 
 def second(case, first, a, other, b, plot):
@@ -579,7 +663,8 @@ def card(case):
     rows = [["Why the model gave this score", "<code>case.why()</code>"], ["Whether the main reason holds up", "<code>case.shaky_reasons()</code>"],
             ["Whether another method agrees", "<code>case.second_opinion()</code>"]]
     if case.limit is not None:
-        rows.append(["What would flip the decision", "<code>case.tipping_points()</code>"])
+        rows += [["What would flip the decision", "<code>case.tipping_points()</code>"],
+                 ["Whether you can give a reason and stand behind it", "<code>case.check_claim()</code>"]]
     rows.append(["A page to share", "<code>case.report(\"report.html\")</code>"])
     return f"<div class='oa'><style>{CSS}</style><p>{_facts(case)}<br>{_compared(case)}</p><div class='menu'>{_table(['To see', 'Run'], rows)}</div></div>"
 
@@ -656,6 +741,9 @@ CSS = (".oa{--o:#d0582b;--b:#2a6fc4;--k:#17253b;--m:#526477;--l:#dce4ed;color-sc
        ".oa .wf .n{top:0;width:auto;height:20px;margin:0;border-radius:0;background:none;opacity:1;font-style:normal;font-weight:600;font-size:13px;line-height:20px;white-space:nowrap;z-index:1}.oa .wf .in{color:#fff;transform:translateX(-50%)}.oa .wf .r,.oa .wf .l{height:16px;line-height:16px;top:2px;padding:0 3px;background:#fff}.oa .wf .r{margin-left:4px}.oa .wf .l{transform:translateX(calc(-100% - 4px))}.oa .wf .upt{color:#a63d14}.oa .wf .dnt{color:#1f5a9e}"
        ".oa .wf s{position:absolute;top:10px;height:42px;border-left:1px solid #a9b6c4;z-index:-1}.oa .wf q{position:absolute;quotes:none;width:12px;height:12px;border-radius:50%;background:var(--k);top:4px;margin-left:-6px}.oa .gr{background:#526477}.oa .fade{opacity:.32}"
        ".oa .h{position:relative;outline:0}.oa .h:hover b,.oa .h:focus b{color:#1f5f8b}.oa .h:focus-visible{box-shadow:0 0 0 2px #1f5f8b}.oa .tip{display:none;position:absolute;z-index:9;left:60px;right:0;top:calc(100% - 2px);background:#fff;color:#3d4c60;border:1px solid #d3dbe4;border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.5;box-shadow:0 3px 12px rgba(23,37,59,.1);pointer-events:none}.oa .h:hover>.tip,.oa .h:focus>.tip{display:block}.oa:has(.h:hover) .h:focus:not(:hover)>.tip{display:none}"
+       ".oa .cl{font-size:15px}.oa .cl h3{font-size:16px;line-height:1.3;margin:28px 0 2px}.oa .cl .note{margin-top:4px;font-size:14px}.oa .cl>.note{margin-top:14px}.oa .claim{margin-top:14px;padding:16px 20px;background:#f4f6f9;border-radius:10px}.oa .claim p{margin:0}.oa .claim .verd{font-size:25px;font-weight:700;line-height:1.2;margin:8px 0 4px}"
+       ".oa .ck{display:grid;grid-template-columns:1fr 290px 112px;gap:16px;align-items:center;padding:11px 0;border-bottom:1px solid var(--l)}.oa .ck>b{font-weight:600;font-size:15px}.oa .ck strong{font-size:14px}.oa .ck .bad{color:#a63d14}.oa .seven{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--m)}.oa .seven i{width:15px;height:15px;border-radius:50%;background:var(--k);border:2px solid var(--k)}.oa .seven .no{background:#fff}.oa .seven span{margin-left:6px}"
+       ".oa .aw p{display:grid;grid-template-columns:1fr 100px 38px;gap:8px;align-items:center;font-size:14px;line-height:1.25;margin:3px 0}.oa .aw u{position:relative;height:12px;display:block;text-decoration:none}.oa .aw u i{display:block;height:12px;border-radius:3px}.oa .aw s{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--k)}.oa .aw em{font-style:normal}.oa .cl details{margin-top:10px;overflow-x:auto}.oa .cl table{font-size:14px}.oa .cl th,.oa .cl td{padding:6px 14px 6px 0}.oa.page:has(.cl) h1{font-size:26px}"
        ".oa table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 0}.oa th,.oa td{text-align:left!important;vertical-align:top;padding:10px 14px 10px 0;border:0;border-bottom:1px solid #e6ebf1;background:none}.oa th{color:var(--m);font-weight:600}.oa .menu table{width:auto}.oa .menu td{padding-right:40px}.oa summary{cursor:pointer;color:#1f5f8b;padding:10px 0;width:fit-content}"
-       "@container (max-width:600px){.oa .say{font-size:21px}.oa .big{font-size:22px}.oa h1{font-size:33px}.oa .lead{font-size:18px}.oa section{margin-top:52px}.oa .map{height:290px}.oa .tabs{gap:0 16px}.oa .tabs span{width:100%;padding:8px 0 0}.oa .why{--a:0px;--c:0px}.oa .tip{left:0}.oa .wf .st{padding:6px 0}.oa .wf .st b{padding:0 6px 2px 0}.oa .wf s{height:56px}.oa .st{grid-template-columns:1fr auto;padding:9px 0}.oa .st b,.oa .v{position:relative;z-index:1}.oa .st b{grid-area:1/1;justify-self:start;background:#fff;padding-right:6px}"
+       "@container (max-width:600px){.oa .say{font-size:21px}.oa .big{font-size:22px}.oa h1{font-size:33px}.oa .lead{font-size:18px}.oa section{margin-top:52px}.oa .map{height:290px}.oa .tabs{gap:0 16px}.oa .tabs span{width:100%;padding:8px 0 0}.oa .why{--a:0px;--c:0px}.oa .tip{left:0}.oa .wf .st{padding:6px 0}.oa .wf .st b{padding:0 6px 2px 0}.oa .wf s{height:56px}.oa .ck{grid-template-columns:1fr auto;gap:6px 12px}.oa .ck .pic{grid-area:2/1/3/3}.oa .claim{padding:14px 16px}.oa .st{grid-template-columns:1fr auto;padding:9px 0}.oa .st b,.oa .v{position:relative;z-index:1}.oa .st b{grid-area:1/1;justify-self:start;background:#fff;padding-right:6px}"
        ".oa .st small{display:inline;margin-left:8px}.oa .v{grid-area:1/2;padding-left:8px}.oa .tr{grid-area:2/1/3/3;margin-top:5px}.oa .side.dn{padding-right:10px}.oa .side.up{padding-left:10px}.oa .side h4{font-size:15px}.oa .duo>div{grid-template-columns:1fr;gap:4px}.oa .slope{grid-template-columns:1fr 44px 1fr;gap:0 8px}.oa .slope li{font-size:15px}.oa .zone{font-size:15px}.oa .menu td{padding-right:16px}.oa .dots i{width:25px;height:25px}.oa .sw .st{grid-template-columns:1fr}.oa .sw .tr{grid-area:2/1;margin-top:0}}")

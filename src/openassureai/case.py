@@ -90,7 +90,7 @@ class Case:
         self.named_decision = above is not None
         self.used = pick_background(self.background, MAX_BACKGROUND)
         self.chance = float(score(adapter, self.row, target)[0])
-        self._found, self._skipped, self._repeats = {}, {}, {}
+        self._found, self._skipped, self._repeats, self._swapped = {}, {}, {}, None
 
     # Methods
 
@@ -363,6 +363,30 @@ class Case:
         best = min(good, key=lambda i: (max(u.flat[i], v.flat[i]), u.flat[i] + v.flat[i]))
         return {first: float(a.flat[best]), second: float(b.flat[best]), "chance": float(chance[best])}
 
+    def check_claim(self, reason=None):
+        """Whether you can say the decision was mainly because of one detail, and stand behind it.
+
+        ``reason`` is the column to check. Without it, the main reason is checked. The view's
+        ``verdict`` is ``"say"``, ``"care"``, ``"do_not_say"`` or ``"too_close"``.
+        """
+        if self.limit is None:
+            raise ValueError("Checking a claim needs the limit: explore(..., limit=0.30)")
+        if reason is not None and reason not in self.features:
+            raise ValueError(f"Unknown detail {reason!r}")
+        results, mains, _, _ = self._holds_up(self.method)
+        return views.claim(self, mains[0] if reason is None else reason, results, mains, self._without())
+
+    def _without(self):
+        """The average chance when one detail is swapped for its value in each past case, for every detail."""
+        if self._swapped is None:
+            used, found = self.used.reset_index(drop=True), {}
+            for f in self.features:
+                table = self.row.iloc[np.zeros(len(used), dtype=int)].reset_index(drop=True)
+                table[f] = used[f]
+                found[f] = float(np.mean(score(self.adapter, table, self.target)))
+            self._swapped = found
+        return self._swapped
+
     # Results to reuse or share
 
     def data(self):
@@ -380,8 +404,10 @@ class Case:
         if not wanted or not set(wanted) <= set(VIEWS) or len(set(wanted)) != len(wanted):
             raise ValueError(f"views must be chosen from {', '.join(VIEWS)}")
         from . import views as pages
+        # Shaky Reasons opens with its own steps, so Why starts with the bars when both are on the page.
+        start = "bars" if "shaky_reasons" in wanted else None
         made = {v: self.tipping_points(*change) if v == "tipping_points" else
-                (self.why(method=self.method) if v == "why" else getattr(self, v)()) for v in wanted}
+                (self.why(start, self.method) if v == "why" else getattr(self, v)()) for v in wanted}
         return pages.write_report(self, path, made, title)
 
     def _repr_html_(self):
