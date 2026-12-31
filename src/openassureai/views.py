@@ -517,8 +517,20 @@ def card(case):
     return f"<div class='oa'><style>{CSS}</style><p>{_facts(case)}<br>{_compared(case)}</p><div class='menu'>{_table(['To see', 'Run'], rows)}</div></div>"
 
 
+def _reason(case):
+    """What the report's opening line can say about the reason: no more than the check supports."""
+    _, mains, _, result = case._holds_up(case.method)
+    if result == "too_close":
+        if case.limit is None:
+            return "That is too close to the average to give a main reason."
+        return f"That is too close to call: small changes flip the decision, so a person should review this {escape(case.noun)} before a reason is given."
+    named = [f"<b>{escape(case.labels[f])}: {escape(show(case.row[f].iloc[0]))}</b>" for f in dict.fromkeys(mains)]
+    if result == "steady":
+        return f"The main reason was {named[0]}."
+    return f"No single reason stands out. The strongest were {', '.join(named[:-1])} and {named[-1]}."
+
+
 def write_report(case, path, made, title):
-    main = case.main_reason
     result = case.explanation()
     if title is None:
         what = f"Why this {case.noun} was {case.decision.lower()}" if case.named_decision and case.decision else f"Why this {case.noun} scored {100 * case.chance:.0f}%"
@@ -526,7 +538,7 @@ def write_report(case, path, made, title):
     lead = f"The model put the chance of {escape(case.outcome)} at <b>{100 * case.chance:.0f}%</b>. "
     if case.limit is not None:
         lead += f"The limit is {_limit(case)}. "
-    lead += f"The main reason was <b>{escape(case.labels[main])}: {escape(show(case.row[main].iloc[0]))}</b>."
+    lead += _reason(case)
     heads = {"why": "What moved the score", "shaky_reasons": "Can you rely on the main reason?", "second_opinion": "Does a second method agree?",
              "tipping_points": "What would change the decision?"}
     parts = "".join(f"<section><h2>{heads[name]}</h2>{view._body(False)}</section>" for name, view in made.items())

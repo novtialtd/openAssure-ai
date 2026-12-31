@@ -89,6 +89,7 @@
   "tests/test_explore.py::test_groups_that_share_past_cases_say_so": "standard",
   "tests/test_explore.py::test_nothing_flips_is_said_plainly": "standard",
   "tests/test_explore.py::test_report_is_one_page_without_code_and_keeps_text_as_text": "standard",
+  "tests/test_explore.py::test_report_opens_with_no_more_than_the_check_supports": "standard",
   "tests/test_explore.py::test_second_opinion_reports_a_disagreement": "standard",
   "tests/test_explore.py::test_the_table_has_the_numbers": "standard",
   "tests/test_explore.py::test_tipping_points_are_the_nearest_whole_numbers_that_flip": "standard",

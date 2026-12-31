@@ -218,6 +218,24 @@ def test_report_is_one_page_without_code_and_keeps_text_as_text(tmp_path):
     assert len(ids) == len(set(ids)) and set(re.findall(r" for='([^']+)'", body)) == set(ids)
 
 
+def test_report_opens_with_no_more_than_the_check_supports(tmp_path):
+    def lead(case):
+        text = case.report(tmp_path / "lead.html", ["why"]).read_text(encoding="utf-8")
+        return re.search(r"<p class='lead'>(.*?)</p>", text)[1]
+
+    x = past()
+    clear = explore(Line(), x, ROW.assign(income=0., loan=30., debts=30.), target="missed", limit=.4)
+    assert "The main reason was <b>Income: 0</b>." in lead(clear)
+    level = x[["loan", "debts"]].mean()
+    close = pd.DataFrame([{"income": 60., "loan": level.loan + 20, "debts": level.debts + 30, "age": 0.}])
+    shaky = lead(explore(Line(), x, close, target="missed", limit=.05))
+    assert "No single reason stands out" in shaky and "<b>Loan" in shaky and "<b>Debts" in shaky
+    near = lead(lending(limit=float(Line().predict_proba(ROW)[0, 1]) - .0005))
+    assert "too close to call" in near and "a person should review this applicant" in near and "main reason" not in near
+    average = lead(explore(Line(), x, pd.DataFrame([x.mean()]) + .3, target="missed"))
+    assert "too close to the average" in average and "main reason was" not in average
+
+
 def test_without_a_limit_there_are_no_tipping_points(tmp_path):
     case = lending(limit=None, above=None, below=None)
     with pytest.raises(ValueError, match="limit"):

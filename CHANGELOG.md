@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fixed: Shaky Reasons and `overview.main_reasons()` gave the wrong advice when the decision itself changed on asking again. They said to name more than one reason, though some of those were reasons for the opposite decision. These cases are now **Too close to call**, with advice to have a person review them. The view has a new `result`, and the table from `main_reasons()` has a new `result` column. `steady` works as before, except that a case whose decision changed is never steady.
+- Fixed: Shaky Reasons and `overview.main_reasons()` gave the wrong advice when the decision itself changed on asking again. They said to name more than one reason, though some of those were reasons for the opposite decision. These cases are now **Too close to call**, with advice to have a person review them. The view has a new `result`, and the table from `main_reasons()` has a new `result` column. The opening line of `case.report()` follows the same check: it names one reason only when that reason is steady. `steady` works as before, except that a case whose decision changed is never steady.
 
 ## 2.0.0rc19
 
