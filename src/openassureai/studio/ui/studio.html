@@ -14,6 +14,11 @@
 <button class="primary">Connect to Studio →</button></form>
 <p>Use the temporary token printed when Studio starts, or the token from your organisation. Studio keeps it in memory for this tab.</p>
 </section>
+<section id="closed" class="box" hidden>
+<div class="brand"><i></i> OpenAssure AI <span>Studio</span></div>
+<h1>Open Studio from its link</h1>
+<p>Use the newest link that Studio printed when it started. The address alone does not work, so other people on this computer cannot see your data.</p>
+</section>
 <div id="shell" hidden>
 <aside>
 <div class="brand"><i></i> OpenAssure AI <span>Studio</span></div>
@@ -32,7 +37,7 @@
 <a id="controlLink" href="/control" target="_blank" rel="noopener noreferrer">Control Centre ↗</a>
 </div>
 </nav>
-<footer><b id="user"></b><button id="exit">Sign out</button></footer>
+<footer id="account"><b id="user"></b><button id="exit">Sign out</button></footer>
 </aside>
 <main>
 <div class="crumb" id="crumb"><span id="tenant"></span><span class="connected">Connected</span></div><div id="path"></div><header id="head"><div><h1 id="title"></h1></div>
@@ -69,7 +74,7 @@
 <dialog id="composer"><form id="draft">
 <small>Studio / Reports</small><h2>Prepare report</h2>
 <label>Report title<input id="reportTitle" maxlength="96" required></label>
-<label>Analyst notes<textarea id="notes" rows="4" maxlength="1200"></textarea></label>
+<label>Notes<textarea id="notes" rows="4" maxlength="1200"></textarea></label>
 <label class="check"><input id="include" type="checkbox"> Include case input values in print</label>
 <p>The document covers the current analysis. Check sensitive information before sharing.</p>
 <button class="primary">Print / Save PDF</button><button id="dismiss" type="button">Cancel</button>

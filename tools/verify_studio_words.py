@@ -87,9 +87,7 @@ with sync_playwright() as p:
         lambda q: sent.append(json.loads(q.post_data)) if q.method == "POST" else None,
     )
     R = pg.locator("#result")
-    pg.goto("http://127.0.0.1:8791/studio")
-    pg.fill("#secret", t)
-    pg.click("#auth button")
+    pg.goto(f"http://127.0.0.1:8791/studio#{t}")
     go(pg, "case")
     job = pg.locator("#fields select")
     age = pg.locator("#fields input").nth(1)

@@ -201,7 +201,19 @@ dialog::backdrop{background:#081b2ea1}
 .rw{border:0;border-bottom:1px solid #edf0f2;border-radius:0;text-align:left;font-weight:400}
 .rw b{font-weight:600}
 .rw .op{color:#0c655b;font-weight:600;font-size:13px}
-.rows{max-height:620px;overflow-y:auto;padding:2px}
+.rows{padding:2px}
+details .rows{max-height:420px;overflow-y:auto}
+.who{display:block;font-size:13px;color:var(--muted);margin:0 0 14px}
+#path .who input{display:block;width:100%;max-width:340px;margin-top:4px;background:#fff}
+.list h3{font-size:14px;margin:16px 0 0}
+.set .why1{margin:2px 0 6px}
+.list details.more{border-top:1px solid #edf0f2;margin:0;padding:12px 0}
+.list>.set+details.more,.list>p+details.more,.list>h2+details.more{margin-top:14px}
+.list details.more:last-child{padding-bottom:0}
+#closed{max-width:480px;margin:12vh auto;padding:32px}
+#closed h1{font-size:25px;margin:20px 0 10px}
+#closed .brand span{color:#19685b}
+#closed .brand i{background:repeating-linear-gradient(90deg,#127267 0 4px,transparent 4px 7px)}
 .sc{position:relative;height:8px;border-radius:4px;background:#e6ebee}
 .sc i{position:absolute;top:-2px;width:12px;height:12px;margin:0 0 0 -6px;border-radius:50%;background:#17253b}
 .sc s{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed #7b8a9b}

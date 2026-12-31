@@ -32,5 +32,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--studio-db", type=Path, help="Private SQLite file that keeps saved work between runs")
+    parser.add_argument("--no-browser", action="store_true", help="only print the link")
     args = parser.parse_args()
-    serve_studio(models(), port=args.port, studio_path=args.studio_db)
+    serve_studio(models(), port=args.port, studio_path=args.studio_db, open_browser=not args.no_browser)

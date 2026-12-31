@@ -23,11 +23,10 @@ def check(browser, url, token, width, dest):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(7000)
     page.goto(url + "/studio")
-    page.fill("#secret", "invalid")
-    page.click("#auth button")
-    expect(page.locator("#error")).to_be_visible()
-    page.fill("#secret", token)
-    page.click("#auth button")
+    expect(page.locator("#closed")).to_be_visible()  # The address alone does not open it.
+    page.goto(url + "/studio#invalid")
+    expect(page.locator("#closed")).to_be_visible()
+    page.goto(f"{url}/studio#{token}")
     expect(page.locator("aside .brand")).to_be_visible()
     assert page.evaluate(
         """() => {
@@ -46,7 +45,8 @@ def check(browser, url, token, width, dest):
     expect(page.locator("#result")).to_contain_text("Pair interactions")
     assert page.locator("figure svg circle").count() == 3
     assert page.locator("figure svg line").count() == 3
-    assert not page.evaluate("localStorage.length + sessionStorage.length")
+    # The browser keeps the secret of the link and nothing about the cases.
+    assert page.evaluate("[Object.entries(localStorage), sessionStorage.length]") == [[["openassure-studio", token]], 0]
     if dest:
         page.screenshot(path=dest / f"case-{width}.png", full_page=True)
     with page.expect_download() as download:
@@ -127,8 +127,9 @@ def check(browser, url, token, width, dest):
     expect(page.locator("#overview")).to_contain_text("synthetic-insurance")
     expect(page.locator("#monitorLink")).to_be_hidden()
     expect(page.locator("#controlLink")).to_be_hidden()
-    page.click("#exit")
-    expect(page.locator("#login")).to_be_visible()
+    expect(page.locator("#exit")).to_be_hidden()  # Nobody signs in, so nobody signs out.
+    page.evaluate("token = 'old'; connect()")  # As after Studio starts again.
+    expect(page.locator("#closed")).to_be_visible()
     assert "synthetic-fraud" not in page.locator("body").text_content()
     assert not errors, errors
     page.close()
@@ -180,6 +181,7 @@ def main():
                     str(port),
                     "--studio-db",
                     str(Path(tmp) / "studio.sqlite"),
+                    "--no-browser",
                 ],
                 env=env,
                 stdout=log,
@@ -195,7 +197,7 @@ def main():
                     time.sleep(0.1)
                 else:
                     raise TimeoutError("Demo did not start")
-                token = text.split("Access token: ")[1].splitlines()[0]
+                token = text.split("/studio#")[1].splitlines()[0]
                 with sync_playwright() as p:
                     browser = p.chromium.launch(
                         executable_path=os.getenv("STUDIO_CHROMIUM")

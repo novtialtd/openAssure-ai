@@ -28,13 +28,19 @@ LOG = logging.getLogger("openassure.studio")
 QUESTIONS = {"moved": "What moved the score?", "flip": "What would flip the decision?",
              "checks": "How was the reason checked?", "second": "Does another method agree?"}
 _KEPT = 20
+_FOUND = 8
 _PAUSE = 1.
 
 
 class One(Wire):
-    """One case: its place in the list, or the values of someone new."""
+    """One case: its place in the list, its row in the whole table, or the values of someone new."""
     place: StrictInt | None = Field(default=None, ge=0)
+    row: StrictInt | None = Field(default=None, ge=0)
     values: dict[StrictStr, Cell] | None = None
+
+
+class Find(Wire):
+    text: StrictStr = Field(max_length=128)
 
 
 class Ask(One):
@@ -65,7 +71,9 @@ class Decisions:
                           and any(type(t) is type(overview.target) and t == overview.target for t in m.targets)), None) or self._binding()
         self.lock = self.form.lock
         self.cases = overview._made or [overview._case(i) for i in range(len(overview.used))]
-        self.names = [str(plain(overview.index[i])) for i in overview.used.index]
+        self.everyone = [str(plain(name)) for name in overview.index]
+        self.names = [self.everyone[i] for i in overview.used.index]
+        self.places = {int(i): place for place, i in enumerate(overview.used.index)}
         self.claims, self.new = {}, OrderedDict()
         self._starting, self._thread = threading.Lock(), None
         self._asking, self._asked = 0, float("-inf")
@@ -150,14 +158,25 @@ class Decisions:
 
     def rows(self):
         self.start()
-        found = []
-        for place, (name, chance) in enumerate(zip(self.names, self.overview.chances)):
-            claim = self.claims.get(place)
-            checked = place in self.claims
-            found.append({"place": place, "name": name, "chance": float(chance), "over": bool(chance >= self.overview.limit),
-                          "verdict": claim["verdict"] if claim else "failed" if checked else None,
-                          "text": claim["text"] if claim else "This one could not be checked" if checked else ""})
-        return {"rows": found, "checked": len(self.claims)}
+        return {"rows": [self._row(place) for place in range(len(self.cases))], "checked": len(self.claims)}
+
+    def _row(self, place):
+        chance, claim, checked = float(self.overview.chances[place]), self.claims.get(place), place in self.claims
+        return {"place": place, "name": self.names[place], "chance": chance, "over": chance >= self.overview.limit,
+                "verdict": claim["verdict"] if claim else "failed" if checked else None,
+                "text": claim["text"] if claim else "This one could not be checked" if checked else ""}
+
+    def search(self, text):
+        """The cases whose name holds the text, closest first. It looks through the whole table, not only the list."""
+        text, noun = " ".join(text.split()).casefold(), self.overview.noun.casefold() + " "
+        text = text.removeprefix(noun)
+        if not text:
+            return {"found": [], "total": 0}
+        hits = [(name != text, not name.startswith(text), len(name), i)
+                for i, name in enumerate(map(str.casefold, self.everyone)) if text in name]
+        found = [self._row(self.places[i]) if i in self.places else {"row": i, "name": self.everyone[i]}
+                 for *_, i in sorted(hits)[:_FOUND]]
+        return {"found": found, "total": len(hits)}
 
     def plots(self, over):
         """Two plots of every case with one decision, once all of them are checked."""
@@ -185,15 +204,23 @@ class Decisions:
 
     def find(self, one):
         """The case that was asked for, its place in the list if it has one, and what to call it."""
-        if (one.place is None) == (one.values is None):
-            raise ValueError("Give a place or values")
+        if [one.place, one.row, one.values].count(None) != 2:
+            raise ValueError("Give a place, a row or values")
         noun = self.overview.noun
         if one.place is not None:
             if one.place >= len(self.cases):
                 raise HTTPException(404, "not_found")
             return self.cases[one.place], one.place, f"{noun[:1].upper()}{noun[1:]} {self.names[one.place]}"
-        row = self.form._frame(one.values)
-        key = canonical({f: plain(row[f].iloc[0]) for f in row})
+        if one.row is not None:
+            if one.row >= len(self.everyone):
+                raise HTTPException(404, "not_found")
+            if one.row in self.places:
+                return self.find(One(place=self.places[one.row]))
+            row, title = self.overview.cases.iloc[[one.row]].reset_index(drop=True), f"{noun[:1].upper()}{noun[1:]} {self.everyone[one.row]}"
+            key = one.row
+        else:
+            row, title = self.form._frame(one.values), f"New {noun}"
+            key = canonical({f: plain(row[f].iloc[0]) for f in row})
         with self.lock:
             if key not in self.new:
                 f = self.overview._first
@@ -202,7 +229,7 @@ class Decisions:
                 while len(self.new) > _KEPT:
                     self.new.popitem(last=False)
             self.new.move_to_end(key)
-            return self.new[key], None, f"New {noun}"
+            return self.new[key], None, title
 
     def claim(self, case, place):
         if place is not None:
@@ -301,6 +328,10 @@ def install_decisions(app, decisions, access):
     @app.get("/v1/decisions/plots/{side}")
     def plots(side: Literal["above", "below"], p=access):
         return decisions.plots(side == "above")
+
+    @app.post("/v1/decisions/find")
+    def find(body: Find, p=access):
+        return decisions.search(body.text)
 
     @app.post("/v1/decisions/answer")
     def answer(body: Ask, p=access):

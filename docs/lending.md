@@ -65,19 +65,10 @@ python -m pip install ".[studio,shap]"
 python examples/lending.py --studio
 ```
 
-Open http://127.0.0.1:8000/studio and paste the access token printed in the terminal.
+Studio opens in your browser. If it does not, open the link printed in the terminal.
 
-**Decisions** lists 200 of the 1,000 new applicants, picked at random. Applicant 28 from step 2 is not one of them, so press
-**Check someone new**, enter these values and press **Explain**:
-
-| Input | Value | Input | Value |
-|---|---|---|---|
-| Loan amount | 27000 | Years with the bank | 1.8 |
-| Months to repay | 48 | Late payments in the last two years | 0 |
-| Monthly income | 1780 | Credit applications in six months | 1 |
-| Monthly payments on other debts | 700 | Employment | salaried |
-| Savings | 900 | Loan purpose | debt consolidation |
-| Years in current job | 8.9 | Home | own |
+**Decisions** lists 200 of the 1,000 new applicants, picked at random. Applicant 28 from step 2 is not one of them, but
+**Find an applicant** covers everyone: type 28 and press Enter.
 
 The verdict is **Say it with care**: name the loan amount as well as the monthly income. Studio compares with a
 different 200 past applicants, so its numbers differ slightly from step 2. Under **What would flip the decision?** it changes only the

@@ -3,11 +3,13 @@
 const VERDICT = {
   too_close:["Too close to call","The decision changes when we ask again. A person should review these before anyone gives a reason.","When asked again"],
   do_not_say:["Do not say it","The main reason does not hold up. Do not give it.","Why"],
+  failed:["Not checked","Something went wrong with these.",""],
   care:["Say it with care","One reason is not enough. Give these together.","Give these together"],
   say:["Say it","The main reason held up when we asked again.","Main reason"],
-  waiting:["Not checked yet","Studio is checking these now. You can open one without waiting.",""],
-  failed:["Not checked","Something went wrong with these.",""]
+  waiting:["Not checked yet","Studio is checking these now. You can open one without waiting.",""]
 };
+// These come first. The rest stay folded until someone asks for them.
+const PERSON = ["too_close","do_not_say","failed"], FINE = ["care","say"];
 const QUESTIONS = [["moved","What moved the score?"],["flip","What would flip the decision?"],["checks","How was the reason checked?"],["second","Does another method agree?"]];
 const TOOLS = [
   ["case","Explain a prediction","See which inputs moved one score."],
@@ -22,10 +24,10 @@ const TOOLS = [
 const pct = n => (100*n).toFixed(0)+"%";
 const capital = s => s.charAt(0).toUpperCase()+s.slice(1);
 const own = id => id==="decisions" || id==="tools";
-let list, side, verdict, scrolled, typed, poll;
+let list, side, scrolled, typed, poll, asked="", unfolded=new Set();
 function forget() {
   clearTimeout(poll);
-  list=side=verdict=typed=undefined; scrolled=0;
+  list=side=typed=undefined; scrolled=0; asked=""; unfolded.clear();
 }
 // The server draws the plots. Their sizes are set from here, so the page needs no inline styles.
 function plot(html) {
@@ -83,53 +85,105 @@ function follow(stamp) {
       if (stamp!==epoch) return;
       const changed=found.checked!==list.checked;
       list=found;
-      if (changed) drawList(true);
+      if (changed) { drawIntro(); drawCard(true); }
       follow(stamp);
     } catch(e) { problem(stamp,e); }
   },2000);
 }
 const stateOf = r => r.verdict || "waiting";
-function drawList(again) {
-  const info=workspace.decisions, all=list.rows, limit=info.limit;
-  // Keep the reader's place when a new verdict arrives.
-  const at=document.activeElement, held=again && $("path").contains(at) ? (at.dataset.place ? "[data-place='"+at.dataset.place+"']" : at.dataset.key ? "[data-key='"+at.dataset.key+"']" : null) : null;
-  const open=again && $("path").querySelector("details.more")?.open, box=$("path").querySelector(".rows")?.scrollTop;
+function drawIntro() {
+  const info=workspace.decisions, all=list.rows, p=$("path").querySelector(".under");
   const seen=all.length<info.total ? all.length+" "+info.nouns+", picked at random from "+info.total.toLocaleString("en")+"." : all.length+" "+info.nouns+".";
-  const progress=list.checked<all.length ? " Checked "+list.checked+" so far." : "";
-  const top=heading("Decisions",info.name+". "+seen+progress+" The limit is a "+fmt(100*limit)+"% chance of "+info.outcome+".");
+  p.textContent=info.name+". "+seen+(list.checked<all.length ? " Checked "+list.checked+" so far." : "")+" The limit is a "+fmt(100*info.limit)+"% chance of "+info.outcome+".";
+}
+function drawList() {
+  const info=workspace.decisions, top=heading("Decisions"," ");
   const add=action("Check someone new",()=>showForm()); add.className="go"; add.id="new";
   top.append(add);
-  const sides=[["above",info.above],["below",info.below]].map(([k,t])=>[k,t+" ("+all.filter(r=>r.over===(k==="above")).length+")"]);
+  const label=node("label","Find "+(/^[aeiou]/i.test(info.noun) ? "an " : "a ")+info.noun,"who"), box=node("input");
+  box.type="search"; box.id="who"; box.autocomplete="off"; box.maxLength=128; box.value=asked;
+  let wait;
+  box.oninput=()=>{ asked=box.value.trim(); clearTimeout(wait); wait=setTimeout(()=>look(),asked ? 200 : 0); };
+  box.onkeydown=e=>{ if (e.key==="Enter") { e.preventDefault(); clearTimeout(wait); look(true); } };
+  label.append(box);
+  const card=node("section",null,"box list");
+  card.setAttribute("aria-live","polite");
+  $("path").append(label,card);
+  drawIntro();
+  look();
+}
+// Search by name through everyone, not only the people in the list. Enter opens an exact match.
+async function look(enter) {
+  const stamp=epoch, text=asked, card=$("path").querySelector(".list"), info=workspace.decisions;
+  if (!text) return drawCard();
+  try {
+    const {found,total}=await request("/v1/decisions/find",{text});
+    if (stamp!==epoch || text!==asked) return;
+    const name=r=>r.name.toLowerCase(), exact=found.filter(r=>[name(r),info.noun.toLowerCase()+" "+name(r)].includes(text.toLowerCase()));
+    if (enter && (exact.length===1 || found.length===1)) return openRow(exact[0] || found[0]);
+    const body=node("div",null,"rows");
+    for (const r of found) body.append(row(r,r.place==null ? "Not checked yet" : (r.over ? info.above : info.below)+(r.verdict==="failed" || !r.verdict ? "" : ". "+VERDICT[r.verdict][0])));
+    card.replaceChildren(found.length ? body : node("p","No "+info.noun+" has “"+text+"” in the name or number."));
+    if (total>found.length) card.append(node("p","Showing "+found.length+" of "+total.toLocaleString("en")+". Type more to narrow it down.","why1"));
+  } catch(e) { problem(stamp,e); }
+}
+const openRow = r => openOne(r.place==null ? {row:r.row} : {place:r.place},capital(workspace.decisions.noun)+" "+r.name);
+function row(r, text) {
+  const b=action("",()=>openRow(r)); b.className="rw";
+  b.append(node("b",capital(workspace.decisions.noun)+" "+r.name));
+  if (r.place==null) b.append(node("span"),node("span"));
+  else {
+    b.dataset.place=r.place;
+    const scale=node("span",null,"sc"), dot=node("i"), mark=node("s");
+    dot.style.left=100*r.chance+"%"; mark.style.left=100*workspace.decisions.limit+"%"; scale.append(dot,mark); scale.setAttribute("aria-hidden","true");
+    b.append(scale,node("span",pct(r.chance),"pc"));
+  }
+  b.append(node("span",text,"tx"),node("span","Open","op"));
+  return b;
+}
+function group(verdict, rows, first) {
+  const d=node("div",null,"set"), [name,text,column]=VERDICT[verdict], limit=workspace.decisions.limit;
+  if (verdict!=="waiting") d.append(node("h3",name+" ("+rows.length+")"));
+  d.append(node("p",text,"why1"));
+  const head=node("div",null,"hd"), body=node("div",null,"rows");
+  head.append(node("span"),node("span",first ? "Chance of "+workspace.decisions.outcome+" (dashed line: limit)" : ""),node("span",column));
+  rows.sort((a,b)=>Math.abs(a.chance-limit)-Math.abs(b.chance-limit));
+  body.append(...rows.map(r=>row(r,r.text)));
+  if (first || column) d.append(head);
+  d.append(body);
+  return d;
+}
+// Keeps a long list out of the way, and draws it only when it is opened.
+function fold(key, title, fill) {
+  const d=node("details",null,"more"), s=node("summary",title), inside=node("div");
+  d.dataset.fold=s.dataset.key=key;
+  d.append(s,inside);
+  const draw=()=>{ if (d.open && !inside.childElementCount) fill(inside); };
+  d.open=unfolded.has(key); draw();
+  d.ontoggle=()=>{ if (!d.isConnected) return; if (d.open) unfolded.add(key); else unfolded.delete(key); draw(); };
+  return d;
+}
+function drawCard(again) {
+  if (again && asked) return;
+  const info=workspace.decisions, all=list.rows, d=$("path").querySelector(".list");
+  // Keep the reader's place when a new verdict arrives.
+  const at=document.activeElement, held=again && d.contains(at) ? (at.dataset.place ? "[data-place='"+at.dataset.place+"']" : at.dataset.key ? "[data-key='"+at.dataset.key+"']" : null) : null;
+  const scrolls=again ? [...d.querySelectorAll("details .rows")].map(x=>x.scrollTop) : [];
   const mine=k=>all.filter(r=>r.over===(k==="above"));
   if (!side) side=mine("above").length ? "above" : "below";
-  const rows=mine(side), groups=Object.keys(VERDICT).filter(v=>rows.some(r=>stateOf(r)===v));
-  if (!groups.includes(verdict)) verdict=groups[0];
-  const d=node("section",null,"box list");
-  d.append(tabs("Decision",sides,side,k=>{ side=k; verdict=undefined; drawList(); focusKey(k); }));
-  if (rows.length) {
-    d.append(node("h2","Can you explain these "+rows.length+" decisions?"),
-      tabs("Verdict",groups.map(v=>[v,VERDICT[v][0]+" ("+rows.filter(r=>stateOf(r)===v).length+")"]),verdict,k=>{ verdict=k; drawList(); focusKey(k); }),
-      node("p",VERDICT[verdict][1],"why1"));
-    const head=node("div",null,"hd");
-    head.append(node("span"),node("span","Chance of "+info.outcome+" (dashed line: limit)"),node("span",VERDICT[verdict][2]));
-    const body=node("div",null,"rows");
-    for (const r of rows.filter(r=>stateOf(r)===verdict).sort((a,b)=>Math.abs(a.chance-limit)-Math.abs(b.chance-limit))) {
-      const b=action("",()=>openOne({place:r.place})); b.className="rw"; b.dataset.place=r.place;
-      const scale=node("span",null,"sc"), dot=node("i"), mark=node("s");
-      dot.style.left=100*r.chance+"%"; mark.style.left=100*limit+"%"; scale.append(dot,mark); scale.setAttribute("aria-hidden","true");
-      b.append(node("b",capital(info.noun)+" "+r.name),scale,node("span",pct(r.chance),"pc"),node("span",r.text,"tx"),node("span","Open","op"));
-      body.append(b);
-    }
-    d.append(head,body);
-    const more=node("details",null,"more"), inside=node("div");
-    more.append(node("summary","Show a plot"),inside);
-    more.ontoggle=()=>{ if (more.open && !inside.childElementCount) listPlots(inside); };
-    d.append(more);
-    if (open) more.open=true;
-  } else d.append(node("p","No "+info.nouns+" had this decision."));
-  $("path").append(d);
-  if (box) d.querySelector(".rows").scrollTop=box;
-  if (held) $("path").querySelector(held)?.focus({preventScroll:true});
+  const rows=mine(side), of=v=>rows.filter(r=>stateOf(r)===v), sum=vs=>vs.reduce((n,v)=>n+of(v).length,0);
+  const need=sum(PERSON), fine=sum(FINE), waiting=of("waiting").length;
+  d.replaceChildren(tabs("Decision",[["above",info.above],["below",info.below]].map(([k,t])=>[k,t+" ("+mine(k).length+")"]),side,k=>{ side=k; unfolded.clear(); drawCard(); focusKey(k); }));
+  if (!rows.length) { d.append(node("p","No "+info.nouns+" had this decision.")); return; }
+  if (!need && waiting) d.append(node("h2","Checking "+(waiting<rows.length ? waiting+" more" : rows.length)),node("p","Anyone who needs a person to look will show here. You can open one without waiting.","why1"));
+  else d.append(node("h2",(need || "None")+" of "+rows.length+(need>1 ? " need" : " needs")+" a person to look"+(waiting ? " so far" : "")));
+  let first=true;
+  for (const v of PERSON) if (of(v).length) { d.append(group(v,of(v),first)); first=false; }
+  if (fine) d.append(fold("fine",(need ? fine+" more" : fine)+" you can explain",x=>FINE.filter(v=>of(v).length).forEach((v,i)=>x.append(group(v,of(v),!i)))));
+  if (waiting) d.append(fold("waiting",waiting+" not checked yet",x=>x.append(group("waiting",of("waiting"),true))));
+  d.append(fold("plots","Show a plot",listPlots));
+  d.querySelectorAll("details .rows").forEach((x,i)=>{ x.scrollTop=scrolls[i] || 0; });
+  if (held) d.querySelector(held)?.focus({preventScroll:true});
 }
 const focusKey = k => $("path").querySelector("[data-key='"+k+"']")?.focus({preventScroll:true});
 async function listPlots(place) {
@@ -146,12 +200,12 @@ async function listPlots(place) {
   } catch(e) { place.replaceChildren(); problem(stamp,e); }
 }
 
-async function openOne(one) {
+async function openOne(one, name) {
   const isNew=!!one.values;
   if (!isNew) scrolled=window.scrollY;
   const stamp=begin(), info=workspace.decisions;
   const back=()=>isNew ? ["Change the details",()=>showForm()] : ["Decisions",showDecisions];
-  const name=isNew ? "New "+info.noun : capital(info.noun)+" "+list.rows.find(r=>r.place===one.place).name;
+  if (isNew) name="New "+info.noun;
   heading(name,null,...back()).firstChild.focus();
   window.scrollTo(0,0);
   const d=node("section",null,"box one");

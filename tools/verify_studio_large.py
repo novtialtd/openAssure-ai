@@ -41,9 +41,7 @@ def check(page, token):
     labels = page.locator("#fields label:visible")
     rows = page.locator("#result .bar:visible")
     more = page.get_by_role("button", name="Show all 30 features")
-    page.goto(f"http://127.0.0.1:{PORT}/studio")
-    page.fill("#secret", token)
-    page.click("#auth button")
+    page.goto(f"http://127.0.0.1:{PORT}/studio#{token}")
     go(page, "case")
     expect(find).to_be_hidden()  # Ten inputs or fewer: nothing changes.
     page.select_option("#model", label="synthetic-30-columns · v1")

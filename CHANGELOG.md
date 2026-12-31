@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- New: Studio has one simple path. **Decisions** lists your cases, grouped by whether you can give the main reason. Open one to see the decision, the verdict and four questions that open plots. **Check someone new** explains a person who is not in the list. **Save a report** saves the page as one file. Start it with `serve_studio(decisions=explore_all(...))`.
+- New: Studio has one simple path. **Decisions** shows first the cases that need a person to look, and folds the rest. **Find an applicant** searches everyone, by name or number. Open a case to see the decision, the verdict and four questions that open plots. **Check someone new** explains a person who is not in the list. **Save a report** saves the page as one file. Start it with `serve_studio(decisions=explore_all(...))`.
 - Changed: the other Studio pages are under **More tools**. Studio opens there when no decisions are given. **Portfolio** is gone, because **Model inventory** shows the same models.
-- Fixed: signing in to Studio could hang when several requests arrived at once.
+- Changed: Studio has no sign-in. It opens in the browser from a private link, which it also prints. Pass `open_browser=False` to only print it.
+- Fixed: opening Studio could hang when several requests arrived at once.
 - Fixed tabular explanations that picked the first column when multiple reasons tied.
   Claim checks now require a unique leader in all seven tries and a unique largest
   positive swap effect for “Say it”. Reports and overviews show ties explicitly.

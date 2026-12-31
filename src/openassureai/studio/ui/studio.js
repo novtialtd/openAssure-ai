@@ -16,6 +16,8 @@ let storageEnabled=false;
 // Set by servers that have accounts. The browser then sends a session cookie, not a token.
 const signInPage = document.querySelector("meta[name=openassure-sign-in]")?.content;
 const toSignIn = (reason="") => location.replace(signInPage+"?next=/studio"+reason);
+// Set by a Studio that runs on the reader's own computer. The secret comes at the end of its link.
+const ownPC = !!document.querySelector("meta[name=openassure-local]"), KEPT = "openassure-studio";
 let token = "", workspace, page, model, report, controller, epoch = 0;
 function node(tag, text, cls) {
   const n = document.createElement(tag);
@@ -81,7 +83,21 @@ function logout() {
   $("csv").value="";
   for (const id of ["fields","model","method","target","other","overview","path","preview","hint","user","tenant"]) $(id).replaceChildren();
   $("shell").hidden = true;
-  $("login").hidden = !!signInPage;
+  $("login").hidden = !!signInPage || ownPC;
+}
+function closed() {
+  logout();
+  localStorage.removeItem(KEPT);
+  $("closed").hidden = false;
+}
+function openLink() {
+  const given = location.hash.slice(1);
+  if (given) {
+    localStorage.setItem(KEPT, given);
+    history.replaceState(null, "", location.pathname);
+  }
+  token = localStorage.getItem(KEPT) || "";
+  if (token) connect(); else closed();
 }
 $("exit").onclick = async () => {
   if (!signInPage) return logout();
@@ -95,7 +111,7 @@ $("exit").onclick = async () => {
   }
 };
 window.addEventListener("pagehide",logout);
-window.addEventListener("pageshow",e => { if (e.persisted && signInPage) location.reload(); });
+window.addEventListener("pageshow",e => { if (e.persisted && (signInPage || ownPC)) location.reload(); });
 async function request(path, payload, verb, as="json") {
   const response = await fetch(path, {
     method: verb || (payload ? "POST" : "GET"), redirect:"error", cache:"no-store", credentials:signInPage ? "same-origin" : "omit",
@@ -103,6 +119,7 @@ async function request(path, payload, verb, as="json") {
     body:payload ? JSON.stringify(payload) : undefined, signal:controller.signal
   });
   if (response.status===401 && signInPage) toSignIn("&reason=expired");
+  if (response.status===401 && ownPC) closed();
   if (!response.ok) throw Error(({401:"Token rejected or expired. Reconnect with a valid token.",403:"Your role does not permit this action.",409:"Storage limit reached. Remove an item before saving.",413:"This item exceeds the storage limit.",422:"Check input values, row count and feature names.",429:"Request limit reached. Try again later."})[response.status] || "Request failed (HTTP "+response.status+"). Check the model configuration and inputs.");
   return response[as]();
 }
@@ -119,6 +136,7 @@ async function perform(action) {
     if (stamp !== epoch) return;
     clear();
     if (!workspace) token = "";
+    if (ownPC && !workspace) $("closed").hidden = false;
     fail(e.name === "AbortError" ? "Request timed out. Retry with fewer rows." : e.message);
   } finally {
     clearTimeout(timer);
@@ -136,8 +154,9 @@ function connect(refresh=false) {
       $("toolNav").hidden = $("crumb").hidden = !managed();
       $("pathNav").hidden = managed(); $("decisionsLink").hidden = !data.decisions;
       forget();
-      $("login").hidden = true;
+      $("login").hidden = $("closed").hidden = true;
       $("shell").hidden = false;
+      $("account").hidden = ownPC;
       $("tenant").textContent = data.tenant+" / Workspace";
       $("user").textContent = data.principal;
       options("model", data.models.map(nameOf));
@@ -784,3 +803,7 @@ function decisionRing(reviews){
   return view;
 }
 if (signInPage) connect();
+else if (ownPC) {
+  window.addEventListener("hashchange",()=>location.reload());
+  openLink();
+}

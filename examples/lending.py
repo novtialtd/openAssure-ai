@@ -170,11 +170,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--studio", action="store_true", help="open the applicants in Studio")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--no-browser", action="store_true", help="only print the link")
     args = parser.parse_args()
     if args.studio:
         from openassureai.studio import serve_studio
         adapter, history = train()
         serve_studio([studio_model(adapter, history.sample(200, random_state=0))], decisions=decisions(adapter, history),
-                     change=("loan_amount", "debt_payments"), port=args.port)
+                     change=("loan_amount", "debt_payments"), port=args.port,
+                     open_browser=not args.no_browser)
     else:
         main(Path(__file__).resolve().parents[1] / "demo_reports")

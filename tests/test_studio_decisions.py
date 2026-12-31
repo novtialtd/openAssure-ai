@@ -53,6 +53,29 @@ def test_every_route_needs_the_token(app):
         assert call(app, method, "/v1/decisions" + path, token=None, **({"json": body} if body else {})).status_code == 401
 
 
+def test_search_covers_everyone(app, listed):
+    def find(text):
+        return call(app, "POST", "/v1/decisions/find", json={"text": text}).json()
+    inside = listed[0]
+    assert find(f" Applicant  {inside['name']} ")["found"][0] == inside
+    outside = next(str(n) for n in range(90, 120) if str(n) not in {r["name"] for r in listed})
+    hit = find(outside)["found"][0]
+    assert hit == {"row": int(outside) - 90, "name": outside}
+    answer = call(app, "POST", "/v1/decisions/answer", json={"row": hit["row"], "part": "claim"}).json()
+    assert answer["title"] == f"Applicant {outside}"
+    many = find("1")
+    assert len(many["found"]) == 8 < many["total"]
+    assert find("nobody") == find("  ") == {"found": [], "total": 0}
+    assert call(app, "POST", "/v1/decisions/find", token=None, json={"text": "1"}).status_code == 401
+    assert call(app, "POST", "/v1/decisions/answer", json={"row": 30, "part": "claim"}).status_code == 404
+    assert call(app, "POST", "/v1/decisions/answer", json={"row": 1, "place": 1, "part": "claim"}).status_code == 422
+
+
+def test_a_row_in_the_list_is_the_same_case(app, listed):
+    ask = lambda one: call(app, "POST", "/v1/decisions/answer", json={**one, "part": "claim"}).json()
+    assert ask({"row": int(listed[3]["name"]) - 90}) == ask({"place": 3})
+
+
 def test_the_model_is_registered_for_the_other_tools(app):
     data = call(app, "GET", "/v1/control/overview").json()
     assert [m["model_id"] for m in data["models"]] == ["loan-model"]

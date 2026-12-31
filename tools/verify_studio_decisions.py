@@ -70,22 +70,46 @@ def check(browser, token, width, port):
             question.locator("summary").first.click(position={"x": 20, "y": 12})
 
     page.goto(f"http://127.0.0.1:{port}/studio")
-    page.fill("#secret", token)
-    page.click("#auth button")
-    expect(page.locator(".rw").first).to_be_visible()
+    expect(page.locator("#closed")).to_be_visible()  # The address alone does not open it.
+    page.goto(f"http://127.0.0.1:{port}/studio#{token}")
+    expect(page.locator(".list h2")).to_be_visible()
+    assert token not in page.url
+    for gone in ("#login", "#account", "#closed"):
+        expect(page.locator(gone)).to_be_hidden()
     expect(page.locator("#path .under")).not_to_contain_text("so far", timeout=120000)
-    expect(page.locator(".list")).not_to_contain_text("Not checked yet")
+    expect(page.locator("[data-fold=waiting]")).to_have_count(0)
+    expect(page.locator(".list h2")).to_contain_text("a person to look")
     fits("list")
     counts = [int(b.split("(")[1][:-1]) for b in page.locator('.choices[aria-label="Decision"] button').all_text_contents()]
     assert sum(counts) == 20
-    shown = 0
-    for i in range(page.locator('.choices[aria-label="Verdict"] button').count()):
-        page.locator('.choices[aria-label="Verdict"] button').nth(i).click()
-        shown += page.locator(".rw").count()
-    assert shown == counts[0]
-    page.click(".more summary")
-    expect(page.locator(".more .oa")).to_be_visible()
+    first = page.locator(".rw:visible").count()
+    page.click("[data-fold=fine] summary")
+    expect(page.locator(".rw:visible")).to_have_count(counts[0])
+    assert first < counts[0]
+    fits("all")
+    page.click("[data-fold=plots] summary")
+    expect(page.locator("[data-fold=plots] .oa")).to_be_visible()
     fits("plot")
+
+    # Someone in the list, then someone who is not, then nobody.
+    page.fill("#who", page.locator(".rw b").first.inner_text())
+    expect(page.locator(".choices[aria-label=Decision]")).to_have_count(0)
+    expect(page.locator(".rw .sc")).to_have_count(1)
+    listed = page.evaluate("""t => fetch('/v1/decisions', {headers: {Authorization: 'Bearer ' + t}})
+        .then(r => r.json()).then(d => d.rows.map(r => r.name))""", token)
+    outside = next(n for n in range(140, 200) if str(n) not in listed)
+    page.fill("#who", str(outside))
+    expect(page.locator(".rw .tx")).to_have_text("Not checked yet")
+    fits("find")
+    page.press("#who", "Enter")
+    expect(page.locator("#path h1")).to_have_text(f"Applicant {outside}")
+    expect(page.locator(".claim .verd")).to_have_count(1)
+    page.click(".back")
+    page.fill("#who", "nobody")
+    expect(page.locator(".list")).to_contain_text("No applicant has")
+    page.fill("#who", "")
+    expect(page.locator(".choices[aria-label=Decision]")).to_have_count(1)
+    expect(page.locator("[data-fold=fine]")).to_have_attribute("open", "")
 
     name = page.locator(".rw b").first.inner_text()
     page.locator(".rw").first.click()
@@ -120,9 +144,9 @@ def check(browser, token, width, port):
     expect(page.locator("#overview")).to_contain_text("loan-model")
     page.click("#decisionsLink")
     expect(page.locator(".rw").first).to_be_visible()
-    page.click("#exit")
-    expect(page.locator("#login")).to_be_visible()
-    assert "pplicant" not in page.locator("body").text_content()
+    page.reload()
+    expect(page.locator(".list h2")).to_be_visible()  # The browser remembers the link.
+    assert "analyst" not in page.locator("body").inner_text().lower()
     assert not problems, problems
     page.close()
     print(f"Passed at {width}px")

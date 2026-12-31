@@ -45,11 +45,12 @@ serve_studio(decisions=decisions, change=("loan_amount", "other_debts"))
 
 `change` names the details that can really change, for the part on what would flip the decision.
 
-Open http://127.0.0.1:8000/studio and paste the access token printed in the terminal.
+Studio opens in your browser. If it does not, open the link printed in the terminal.
 
-1. **Decisions** lists the cases, grouped by whether you can give the main reason. Those nearest the limit are checked first, and you can open any of them without waiting.
-2. **Open** one to see the decision and whether you can give the reason. Four questions below it open the plots.
-3. **Check someone new** asks for the details of a person who is not in the list, then shows the same page.
-4. **Save a report** saves the page as one file. It holds that person's details, so treat it like the data it came from.
+1. **Decisions** shows first the cases that need a person to look, because the decision or its main reason does not hold up. The others are folded below. You can open any case without waiting for the checks.
+2. **Find an applicant** looks through everyone in `new`, not only the cases in the list.
+3. **Open** one to see the decision and whether you can give the reason. Four questions below it open the plots.
+4. **Check someone new** asks for the details of a person who is not in the list, then shows the same page.
+5. **Save a report** saves the page as one file. It holds that person's details, so treat it like the data it came from.
 
 **More tools** holds the pages for looking at the whole model. [Set up Studio](studio.md) covers them, with words, missing values, saved work and safety.
