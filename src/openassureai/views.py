@@ -512,7 +512,7 @@ def claim(case, reason, results, mains, without, shared=dict):
     elif verdict == "say":
         lead = f"You can give {name} as the main reason."
     elif partner is not None:
-        lead = f"Do not give {name} as the only reason. It counted mostly together with {also}, so name both."
+        lead = f"Do not give {name} as the only reason. Much of its effect needed {also} as well, so name both."
     elif verdict == "care":
         lead = f"Do not give {name} as the only reason. Name {also} as well."
     elif tied_impact:
@@ -543,7 +543,7 @@ def claim(case, reason, results, mains, without, shared=dict):
             if partner is not None:
                 rows += _check("Does it count on its own?", False, "<div class='aw'>" + bar(f"Without {name}", without[reason], "mute") +
                                bar(f"Without {also}", without[partner], "mute") + bar("Without both", parts[partner][1], "up" if side > 0 else "dn") + "</div>",
-                               f"{100 * min(parts[partner][0], 1):.0f}% of the effect of {name} was there only because of {also}. Each needed the other.")
+                               f"{100 * min(parts[partner][0], 1):.0f}% of the effect of {name} was there only because of {also}.")
         headings = ["Try", "Chance", "First reason"]
         if reason is not None:
             headings.append(f"{escape(name)}, points")

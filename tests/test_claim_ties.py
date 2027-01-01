@@ -134,7 +134,7 @@ class Together:
 
 def test_two_details_that_need_each_other_are_named_together():
     rng = np.random.default_rng(0)
-    past = pd.DataFrame({"debt": rng.integers(0, 10, 600), "late": rng.integers(0, 11, 600), "common": rng.integers(6, 30, 600)})
+    past = pd.DataFrame({"debt": rng.integers(0, 9, 600), "late": rng.integers(0, 12, 600), "common": rng.integers(6, 30, 600)})
     row = {"debt": 9, "late": 9, "common": 20}
     both = explore(Together("debt", "late"), past, row, target=1, limit=.5).check_claim()
     assert both.checks["comes_first"] and both.checks["drives_score"] and not both.checks["counts_alone"]

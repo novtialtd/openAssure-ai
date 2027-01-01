@@ -70,8 +70,8 @@ def _nice(size):
 
 class Case:
     """One case and its explanations. Each result is worked out once and then reused."""
-    # From this share of a reason's effect, it counts only together with another detail. See tools/measure_say_it.py.
-    SHARED = .5
+    # From this share of a reason's effect, it must be named with the detail it needs. See tools/measure_say_it.py.
+    SHARED = .4
 
     def __init__(self, adapter, background, case, *, target, limit=None, labels=None, outcome=None, noun="case",
                  above=None, below=None, name=None):

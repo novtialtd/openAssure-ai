@@ -31,6 +31,8 @@ of 120 two-detail cases. So check_claim got a third check: does the reason count
 
 THE PLAN FOR THE SECOND ROUND, written before its results were seen. The cut-off of the new check is chosen on the
 first half only, then fixed. Everything below uses the second half, which nothing has used before.
+  The cut-off is 40%. On the first half, effects that add up shared 0%, two-detail models 50% to 66%, and boosted
+    models 13% to 18% on average. Results there are not counted as proof.
   Tests 1 and 2 again, with the same four pass marks.
   Test 3, two together: six new pairs of details. "Say it" for only one of the two in at most 10% of the flagged
     cases, and at least 90% of "Say it with care" answers there name both.
