@@ -2,7 +2,7 @@
 
 ## Write a report
 
-`case.report` writes one page that needs no code to read. It works without an internet connection.
+`case.report` writes one page that needs no code to read. It works without an internet connection. In a notebook, the page also opens below the cell.
 
 ```{run}
 :quiet:

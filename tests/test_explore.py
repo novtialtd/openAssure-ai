@@ -413,3 +413,16 @@ def test_agreement_says_what_each_method_found(case):
     first = view.data.iloc[0]
     assert tips[0].startswith(f"Exact Shapley puts it at number 1: it raised the chance by {100 * first['exact']:.0f} points. "
                               f"LIME puts it at number {first['lime_place']}: it ")
+
+
+def test_a_saved_page_shows_itself_in_a_notebook(tmp_path):
+    from html import unescape
+
+    from openassureai.views import write_page
+
+    path = write_page(tmp_path / "new" / "it's.html", "<p title='a'>A & B</p>")
+    shown = path._repr_html_()
+    assert "Saved as <b>it&#x27;s.html</b>" in shown
+    assert unescape(shown.split("srcdoc='")[1].split("'")[0]) == path.read_text(encoding="utf-8") == "<p title='a'>A & B</p>"
+    path.unlink()
+    assert path._repr_html_() is None and path.parent._repr_html_() is None
