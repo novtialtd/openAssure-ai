@@ -10,6 +10,8 @@ import nbformat
 from nbclient import NotebookClient
 
 ROOT = Path(__file__).resolve().parents[1]
+# methods_and_plots also explains a PyTorch network, which needs Captum.
+EXTRAS = {"methods_and_plots.ipynb": "shap,captum"}
 
 
 def main(out):
@@ -21,7 +23,7 @@ def main(out):
         nbformat.validate(notebook)
         code = [c for c in notebook.cells if c.cell_type == "code"]
         assert not any(c.outputs for c in code), f"{path.name}: clear the outputs before committing"
-        assert code[0].source == '%pip install -q "openassureai[shap]"', f"{path.name}: the install cell changed"
+        assert code[0].source == f'%pip install -q "openassureai[{EXTRAS.get(path.name, "shap")}]"', f"{path.name}: the install cell changed"
         assert f"/blob/main/notebooks/{path.name})" in notebook.cells[0].source, f"{path.name}: wrong Colab link"
         notebook.cells.remove(code[0])
         with tempfile.TemporaryDirectory() as folder:
@@ -33,6 +35,12 @@ def main(out):
         pages = [o.data["text/html"] for o in outputs if "text/html" in o.get("data", {})]
         if path.name == "views.ipynb":
             assert sum("class='oa'" in page for page in pages) == 5, f"{path.name}: a view is not shown"
+        elif path.name == "methods_and_plots.ipynb":
+            shown = [o for c in code[1:] if "plot=" in c.source for o in c.outputs if "class='oa'" in o.get("data", {}).get("text/html", "")]
+            named = sum("plot=" in c.source for c in code[1:-1])
+            assert len(shown) == named, f"{path.name}: {len(shown)} of {named} plots are shown"
+            assert not any("class='pick'" in o.data["text/html"] for o in shown), f"{path.name}: a named plot has buttons for others"
+            assert sum("class='oa'" in page for page in pages) == named + 4, f"{path.name}: a view is not shown"
         else:
             assert sum("OpenAssure AI Report" in page for page in pages) == 1, f"{path.name}: the report is not shown"
         print(f"PASS {path.name}")

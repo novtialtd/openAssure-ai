@@ -52,6 +52,7 @@ case.report("report.html")       # A page that needs no code to read
 
 These notebooks run on Google Colab. You need a Google account.
 
+- [Methods and plots](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/methods_and_plots.ipynb): each method and each plot, one at a time
 - [Four views of one decision](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/views.ipynb)
 - [Quick start](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/quickstart.ipynb)
 - [Lending decision](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb)

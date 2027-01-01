@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New: a **Methods and plots** notebook that runs on Google Colab. It shows each method and each plot, one at a time.
+
 ## 2.0.0rc22
 
 - New: Studio has one simple path. **Decisions** shows first the cases that need a person to look, and folds the rest. **Find an applicant** searches everyone, by name or number. Open a case to see the decision, the verdict and four questions that open plots. **Check someone new** explains a person who is not in the list. **Save a report** saves the page as one file. Start it with `serve_studio(decisions=explore_all(...))`.
