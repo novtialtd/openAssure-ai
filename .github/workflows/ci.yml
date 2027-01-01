@@ -46,6 +46,27 @@ jobs:
       - run: python -W error examples/explanation_monitoring.py
       - run: python -W error examples/lending.py
       - run: python -m build
+  python-3-14:
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python-version: '3.14'
+          - os: windows-latest
+            python-version: '3.14'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install '.[all,dev,integrations]'
+      - run: python -m pip check
+      - run: python -m pytest -q -W error --require-full --verify-inventory
+      - run: python -W error examples/lending.py
   security:
     runs-on: ubuntu-latest
     timeout-minutes: 15

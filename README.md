@@ -11,10 +11,8 @@ SHAP and LIME give you reasons. OpenAssure uses them too, then checks whether th
 You need Python 3.11 or later.
 
 ```bash
-pip install --pre "openassureai[shap]"
+pip install "openassureai[shap]"
 ```
-
-This is a release candidate, so `--pre` gets you the newest version.
 
 ## Use it
 
@@ -74,9 +72,10 @@ Read it at [openassure-ai.readthedocs.io](https://openassure-ai.readthedocs.io).
 ## What it does not do
 
 - It describes how the model behaves. It does not prove what causes something in the real world, that a decision is fair, or that it is legal.
-- How often “Say it” is right has not been tested yet.
+- “Say it” is not always right. On real customers and models whose true main reason was known, it was right 97% of the time. [See the results](https://openassure-ai.readthedocs.io/en/latest/check_a_reason.html#what-our-tests-found).
+- It can name one main reason when a decision needed two details together.
 - It does not explain chat models such as ChatGPT or Claude.
-- CatBoost, macOS and Python 3.14 have not been tested.
+- CatBoost has not been tested.
 - LightGBM up to 4.7.0 has a security problem with no fix yet ([CVE-2026-92786](https://nvd.nist.gov/vuln/detail/CVE-2026-92786)). Only load LightGBM model files you trust. OpenAssure does not install LightGBM.
 
 ## About

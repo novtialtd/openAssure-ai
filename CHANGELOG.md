@@ -1,7 +1,11 @@
 # Changelog
 
-## Not released yet
+## 2.0.0
 
+The first full release. You no longer need `--pre` to install it.
+
+- New: we measured how often “Say it” is right. On real customers and models whose true main reason was known, it was right in 97.3% of 409 cases. [Check a Reason](https://openassure-ai.readthedocs.io/en/latest/check_a_reason.html#what-our-tests-found) has the results and a known limit.
+- New: tested on macOS, and on Python 3.14.
 - Fixed: in a notebook, `report` and `export_html` showed only the file name. They now show the saved page too.
 
 ## 2.0.0rc23
