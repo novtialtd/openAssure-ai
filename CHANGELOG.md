@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0rc23
 
 - Changed: every plot now explains its marks when you point at them or tap them. Before, the whole-model plots, **Agreement** and some of the text plots did not.
 - New: the documentation is online at [openassure-ai.readthedocs.io](https://openassure-ai.readthedocs.io).
