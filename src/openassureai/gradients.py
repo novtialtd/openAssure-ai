@@ -56,7 +56,9 @@ def _owners(adapter, bg, x):
         moved = np.zeros(base.shape[1], dtype=bool)
         for values in (pd.concat([x[name]] * len(bg)), bg[name].iloc[::-1]):
             table = bg.copy()
-            table[name] = pd.Series(values.to_numpy(), index=bg.index, dtype=bg[name].dtype)
+            # A whole-number column must be able to take a fraction, as when Shaky Reasons changes numbers by 5%.
+            kind = None if pd.api.types.is_numeric_dtype(bg[name].dtype) else bg[name].dtype
+            table[name] = pd.Series(values.to_numpy(), index=bg.index, dtype=kind)
             moved |= (adapter.inputs(table) != base).any(axis=0)
         if (owner[moved] >= 0).any():
             raise ValueError("Integrated Gradients needs each network input to come from one column only")

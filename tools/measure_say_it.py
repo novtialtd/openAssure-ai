@@ -26,19 +26,39 @@ Pass marks, all needed:
 Measured without a pass mark: a model that flags a customer only when TWO details are both bad. Neither alone is
 the reason. We report how often "Say it" still names one.
 
-python tools/measure_say_it.py --data FOLDER [--cases 60] [--part 0/2] [--half first] --out results.csv
+RESULT of this first round, on the first half: all pass marks met. But "Say it" named one of the two details in 88
+of 120 two-detail cases. So check_claim got a third check: does the reason count on its own?
+
+THE PLAN FOR THE SECOND ROUND, written before its results were seen. The cut-off of the new check is chosen on the
+first half only, then fixed. Everything below uses the second half, which nothing has used before.
+  Tests 1 and 2 again, with the same four pass marks.
+  Test 3, two together: six new pairs of details. "Say it" for only one of the two in at most 10% of the flagged
+    cases, and at least 90% of "Say it with care" answers there name both.
+  Test 4, networks that add up each detail's own effect, so the true main reason is known. Same marks as Test 1.
+  Test 5, ordinary networks, against Exact Shapley with 2,000 past customers. Same marks as Test 2.
+    Both are run with Integrated Gradients, the default with Captum, and with SHAP, the default without it.
+  Test 6, texts: SMS messages and review sentences of 5 to 20 words, with word-count models whose true main word is
+    known. Text has no "Say it". A steady main word must be right at least 95% of the time, with the 95% interval
+    above 92% and no model below 90%, more often than the top word with no check, and be given in at least 25% of texts.
+
+python tools/measure_say_it.py --data FOLDER [--cases 60] [--part 0/2] [--half first] [--tests 123456] --out results.csv
 python tools/measure_say_it.py --summary results-0.csv results-1.csv
 """
 import argparse
+import io
 from pathlib import Path
 import time
+import urllib.request
+import zipfile
 
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import KBinsDiscretizer, OneHotEncoder, StandardScaler
 
@@ -108,7 +128,95 @@ class TwoTogether:
         return np.column_stack([bad, 1 - bad])
 
 
-def models(folder):
+FIRST_PAIRS = {"credit": [("months_behind_now", ">=", 1, "share_of_limit_used", ">=", 50)],
+               "phone": [("failed_calls", ">=", 8, "months_as_customer", ">=", 35)]}
+NEW_PAIRS = {"credit": [("late_months_before", ">=", 2, "credit_limit", "<=", 80000), ("share_of_limit_used", ">=", 50, "paid_last_month", "<=", 1000),
+                        ("months_behind_now", ">=", 2, "paid_last_month", "<=", 2000)],
+             "phone": [("complained", "==", "yes", "texts_sent", "<=", 20), ("calls_made", "<=", 30, "numbers_called", "<=", 15),
+                       ("failed_calls", ">=", 10, "months_as_customer", "<=", 30)]}
+
+
+def bad(column, sign, value):
+    return {">=": lambda t: t[column] >= value, "<=": lambda t: t[column] <= value, "==": lambda t: t[column] == value}[sign]
+
+
+def network(past, happened, adds_up):
+    """A small PyTorch network for a table, its encode function, and its parts when they add up."""
+    import torch
+
+    numbers = lambda t: np.column_stack([(t[c] == "yes") if t[c].dtype.kind not in "if" else t[c] for c in t.columns]).astype(float)
+    middle, spread = numbers(past).mean(axis=0), numbers(past).std(axis=0)
+    encode = lambda t: ((numbers(t) - middle) / spread).clip(-5, 5).astype(np.float32)
+    torch.manual_seed(0)
+
+    class Net(torch.nn.Module):
+        def __init__(self, count):
+            super().__init__()
+            layers = lambda n, w: torch.nn.Sequential(torch.nn.Linear(n, w), torch.nn.Tanh(), torch.nn.Linear(w, w), torch.nn.Tanh(), torch.nn.Linear(w, 1))
+            self.parts = torch.nn.ModuleList([layers(1, 12) for _ in range(count)] if adds_up else [layers(count, 32)])
+
+        def pushes(self, x):
+            return torch.cat([p(x[:, [j]] if adds_up else x) for j, p in enumerate(self.parts)], 1)
+
+        def forward(self, x):
+            z = self.pushes(x).sum(1, keepdim=True)
+            return torch.cat([-z / 2, z / 2], 1)
+
+    net, x, y = Net(past.shape[1]), torch.tensor(encode(past)), torch.tensor((happened == "bad").astype(int))
+    steps = torch.optim.Adam(net.parameters(), lr=.01)
+    for _ in range(300):
+        rows = torch.randint(len(x), (512,))
+        steps.zero_grad()
+        torch.nn.functional.cross_entropy(net(x[rows]), y[rows]).backward()
+        steps.step()
+    net.eval()
+    return net, encode
+
+
+def texts(folder):
+    def get(number, name):
+        path = Path(folder) / f"uci-{number}.zip"
+        if not path.exists():
+            with urllib.request.urlopen(f"https://archive.ics.uci.edu/static/public/{number}/{name}") as web:
+                path.write_bytes(web.read())
+        return zipfile.ZipFile(io.BytesIO(path.read_bytes()))
+
+    with get(228, "sms+spam+collection.zip") as files:
+        lines = files.read("SMSSpamCollection").decode("utf-8").split("\n")
+    yield "sms", [(t, k) for k, _, t in (x.partition("\t") for x in lines) if t]
+    with get(331, "sentiment+labelled+sentences.zip") as files:
+        lines = [x for n in sorted(files.namelist()) if n.endswith("labelled.txt") and "__MACOSX" not in n for x in files.read(n).decode("utf-8").split("\n")]
+    yield "reviews", [(t.strip(), k.strip()) for t, _, k in (x.rpartition("\t") for x in lines) if t.strip()]
+
+
+def measure_texts(a, part, parts):
+    from openassureai import explore_text
+    for name, rows in texts(a.data):
+        table = pd.DataFrame(rows, columns=["text", "kind"]).drop_duplicates("text").reset_index(drop=True)
+        past, new = train_test_split(table, test_size=.4, random_state=0, stratify=table.kind)
+        for kind, model in (("logistic", make_pipeline(CountVectorizer(binary=True), LogisticRegression(C=3, max_iter=3000))),
+                            ("naive bayes", make_pipeline(CountVectorizer(), MultinomialNB()))):
+            model.fit(past.text, past.kind)
+            split, known = model[0].build_analyzer(), model[0].vocabulary_
+            line = model[1].coef_[0] if kind == "logistic" else model[1].feature_log_prob_[1] - model[1].feature_log_prob_[0]
+
+            def fits(text):
+                words = [w for piece in text.split() for w in split(piece)]
+                # Hiding one of two equal words changes nothing, so a repeated word has no single true effect.
+                return 5 <= len(text.split()) <= 20 and len(set(words)) == len(words) and split(text) == words
+            order = new.sample(frac=1, random_state=7)
+            for i, text in list(order.text[order.text.map(fits)].items())[:2 * a.cases][part::parts]:
+                side = 1 if model.predict([text])[0] == model.classes_[1] else -1
+                push = np.array([side * sum(line[known[w]] for w in split(piece) if w in known) for piece in text.split()])
+                case = explore_text(model, text)
+                view, top = case.shaky_reasons(), None
+                top = int(view.data.position[0])
+                yield {"test": "6 texts", "model": f"{name}, {kind}", "case": i, "flagged": side > 0, "verdict": "say" if view.steady else "shaky",
+                       "named": case.words[top], "true": text.split()[int(push.argmax())], "right": bool(push.max() > 0 and push[top] >= push.max() - 1e-9),
+                       "share": push[top] / push.max() if push.max() > 0 else None}
+
+
+def models(folder, half="first", tests="123"):
     for name, load in (("credit", credit), ("phone", phone)):
         table, happened, size, limit = load(folder)
         past, new, was, _ = train_test_split(table, happened, test_size=size, random_state=0, stratify=happened)
@@ -119,41 +227,65 @@ def models(folder):
         boosted = HistGradientBoostingClassifier(max_iter=150, learning_rate=.05, max_depth=4, min_samples_leaf=50 if size > 999 else 20,
                                                  early_stopping=False, random_state=0)
         yield "2 boosted", f"{name}, boosted", make_pipeline(words, boosted).fit(past, was), past, new, limit
-        pair = ((lambda t: t.months_behind_now >= 1, lambda t: t.share_of_limit_used >= 50) if name == "credit" else
-                (lambda t: t.failed_calls >= 8, lambda t: t.months_as_customer >= 35))
-        yield "3 two together", f"{name}, two together", TwoTogether(*pair), past, new, limit
+        for first, s, v, second, s2, v2 in (FIRST_PAIRS if half == "first" else NEW_PAIRS)[name]:
+            pair = TwoTogether(bad(first, s, v), bad(second, s2, v2))
+            pair.names = {first, second}
+            yield "3 two together", f"{name}, {first} + {second}", pair, past, new, limit
+        for test, adds_up in (("4 network known", True), ("5 network", False)):
+            if test[0] in tests:
+                yield test, f"{name}, {'adds up' if adds_up else 'ordinary'}", network(past, was, adds_up), past, new, limit
 
 
 def measure(a):
     from openassureai import explore
     from openassureai.core import SklearnAdapter
+    from openassureai.gradients import TorchTableAdapter, captum_available
     from openassureai.shapley import exact_shapley
     part, parts = map(int, a.part.split("/"))
     found, start = [], time.time()
-    for k, (test, name, model, past, new, limit) in enumerate(models(a.data)):
+    for k, (test, name, model, past, new, limit) in enumerate(models(a.data, a.half, a.tests)):
+        if test[0] not in a.tests:
+            continue
+        net, options = None, {}
+        if isinstance(model, tuple):
+            net, encode = model
+            options = {"encode": encode, "classes": ["good", "bad"]}
+            model = TorchTableAdapter(net, ["good", "bad"], encode=encode)
+            model.classes_ = np.array(["good", "bad"])
+            name += ", Integrated Gradients" if captum_available() else ", SHAP"
         order = np.random.default_rng(7).permutation(new.index)
         half = new.loc[order[:len(order) // 2] if a.half == "first" else order[len(order) // 2:]]
-        bad = model.predict_proba(half)[:, list(model.classes_).index("bad")] >= limit
-        ids = list(half.index[bad][:a.cases])
+        flagged = model.predict_proba(half)[:, list(model.classes_).index("bad")] >= limit
+        ids = list(half.index[flagged][:a.cases])
         if test[0] != "3":
-            ids += list(half.index[~bad][:a.cases])
+            ids += list(half.index[~flagged][:a.cases])
         ids = ids[part::parts]
         truth = true_pushes(model, past, new.loc[ids]) if test[0] == "1" else None
+        if test[0] == "4":
+            import torch
+            with torch.no_grad():
+                average = net.pushes(torch.tensor(encode(past))).mean(0)
+                truth = pd.DataFrame((net.pushes(torch.tensor(encode(new.loc[ids]))) - average).numpy(), index=ids, columns=past.columns)
         big = past.sample(min(2000, len(past)), random_state=99)
         for i in ids:
-            case = explore(model, past, new.loc[[i]], target="bad", limit=limit)
+            case = explore(net or model, past, new.loc[[i]], target="bad", limit=limit, **options)
             view, side = case.check_claim(), 1 if case.chance >= limit else -1
             if truth is not None:
                 push = side * truth.loc[i]
-            elif test[0] == "2":
-                push = side * pd.Series(exact_shapley(SklearnAdapter(model), big, new.loc[[i]], "bad").values)
+            elif test[0] in "25":
+                push = side * pd.Series(exact_shapley(model if net else SklearnAdapter(model), big, new.loc[[i]], "bad").values)
             else:
                 push = None
             top, named = case.main_reason, None if push is None else push.idxmax()
             found.append({"test": test, "model": name, "case": i, "flagged": side > 0, "verdict": view.verdict, "named": top,
+                          "checks": view.checks["comes_first"] + view.checks["drives_score"], "points": view.checks["points_this_way"],
+                          "partner": max(view.together, key=view.together.get, default=None), "together": max(view.together.values(), default=0),
+                          "both": None if test[0] != "3" else {top, next((f for f in case.features if case.labels[f] == view._also), None)} == model.names,
                           "true": named, "right": top == named,
                           "share": None if push is None or top is None else push[top] / push.max()})
         print(f"{time.time() - start:5.0f}s {name}: {len(ids)}", flush=True)
+    if "6" in a.tests:
+        found += measure_texts(a, part, parts)
     pd.DataFrame(found).to_csv(a.out, index=False)
 
 
@@ -168,28 +300,37 @@ def interval(right, n):
 
 def summary(files):
     data, fine = pd.concat([pd.read_csv(f, keep_default_na=False, na_values=[""]) for f in files]), True
-    for test in ("1 known", "2 boosted"):
+    for test in ("1 known", "2 boosted", "4 network known", "5 network", "6 texts"):
         part = data[data.test == test]
+        if part.empty:
+            continue
         say = part[part.verdict == "say"]
         rate, (low, high) = say.right.mean(), interval(say.right.sum(), len(say))
         worst = say.groupby("model").right.mean().min()
         print(f"\nTest {test}: {len(part)} cases. Say it: {len(say)} ({len(say) / len(part):.0%}), right {rate:.1%} "
-              f"(95% interval {low:.1%} to {high:.1%}), worst model {worst:.1%}. Top SHAP reason every time: right {part.right.mean():.1%}")
+              f"(95% interval {low:.1%} to {high:.1%}), worst model {worst:.1%}. Top reason with no check: right {part.right.mean():.1%}")
         print(part.groupby("verdict").right.agg(["size", "mean"]).round(3).to_string())
         print(say.groupby("model").right.agg(["size", "mean"]).round(3).to_string())
         print("wrong Say it, strength of the named reason as a share of the true one:", say[~say.right].share.round(2).tolist())
-        marks = {"right often enough": rate >= .95 and low >= .92 and worst >= .90, "better than top SHAP": rate > part.right.mean(),
+        marks = {"right often enough": rate >= .95 and low >= .92 and worst >= .90, "better than no check": rate > part.right.mean(),
                  "given often enough": len(say) / len(part) >= .25}
         print(marks)
         fine &= all(marks.values())
     pair = data[data.test == "3 two together"]
-    print("\nTwo together (no pass mark):\n", pair.groupby(["model", "verdict"]).size().to_string())
+    if len(pair):
+        care = pair[pair.verdict == "care"]
+        once, both = (pair.verdict == "say").mean(), care.both.astype(bool).mean()
+        print(f"\nTwo together: {len(pair)} cases. Say it for one: {once:.1%}. Of {len(care)} with care, named both: {both:.1%}\n",
+              pair.groupby(["model", "verdict"]).size().to_string())
+        marks = {"one alone at most 10%": once <= .10, "names both": both >= .90}
+        print(marks)
+        fine &= all(marks.values())
     print("\nALL PASS MARKS MET" if fine else "\nNOT ALL PASS MARKS MET")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--data"), p.add_argument("--cases", type=int, default=60), p.add_argument("--part", default="0/1")
-    p.add_argument("--half", default="first", choices=["first", "second"]), p.add_argument("--out"), p.add_argument("--summary", nargs="+")
+    p.add_argument("--half", default="first", choices=["first", "second"]), p.add_argument("--tests", default="123"), p.add_argument("--out"), p.add_argument("--summary", nargs="+")
     a = p.parse_args()
     summary(a.summary) if a.summary else measure(a)
