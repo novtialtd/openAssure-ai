@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New: a **Methods and plots** notebook that runs on Google Colab. It shows each method and each plot, one at a time.
+- Changed: the Google Colab notebooks use real public data. There are five: **Start here**, **Explain a credit decision**, **Check a whole model**, **Explain a text** and **Methods and plots**. They replace the three with made-up data.
 
 ## 2.0.0rc22
 

@@ -11,7 +11,7 @@ python -m pip install ".[shap]"
 python examples/lending.py
 ```
 
-To follow it cell by cell, open the [notebook](https://github.com/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb) or [run it on Google Colab](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb).
+For an example with real customers, [run the credit decision notebook on Google Colab](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb).
 
 | Step | What happens | Functions |
 |---|---|---|

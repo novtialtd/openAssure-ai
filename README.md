@@ -50,12 +50,13 @@ case.report("report.html")       # A page that needs no code to read
 
 ## Try it online
 
-These notebooks run on Google Colab. You need a Google account.
+These notebooks use real public data and run on Google Colab. You need a Google account.
 
-- [Methods and plots](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/methods_and_plots.ipynb): each method and each plot, one at a time
-- [Four views of one decision](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/views.ipynb)
-- [Quick start](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/quickstart.ipynb)
-- [Lending decision](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb)
+- [Start here](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/quickstart.ipynb): why is this phone customer likely to leave?
+- [Explain a credit decision](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/lending.ipynb): test a reason before you give it to a customer
+- [Check a whole model](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/whole_model.ipynb): who is likely to be back in hospital, and why
+- [Explain a text](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/text.ipynb): why was this message blocked as spam?
+- [Methods and plots](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/views.ipynb): each one, to look up
 
 ## Documentation
 

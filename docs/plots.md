@@ -2,7 +2,7 @@
 
 Name the plot you want with `plot`, and you see only that one. The examples use the applicant from the [Quick Start](quick_start.md). Point at any mark, or tap it, to read what it means.
 
-To run them yourself, open the [notebook on Google Colab](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/methods_and_plots.ipynb).
+To run them yourself, open the [notebook on Google Colab](https://colab.research.google.com/github/novtialtd/openAssure-ai/blob/main/notebooks/views.ipynb).
 
 On these plots, `+27` means the detail raised the chance by 27 percentage points, and `−8` means it lowered it by 8.
 
