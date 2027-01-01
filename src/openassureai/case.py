@@ -70,6 +70,8 @@ def _nice(size):
 
 class Case:
     """One case and its explanations. Each result is worked out once and then reused."""
+    # From this share of a reason's effect, it must be named with the detail it needs. See tools/measure_say_it.py.
+    SHARED = .4
 
     def __init__(self, adapter, background, case, *, target, limit=None, labels=None, outcome=None, noun="case",
                  above=None, below=None, name=None):
@@ -429,7 +431,8 @@ class Case:
         if reason is not None and reason not in self.features:
             raise ValueError(f"Unknown detail {reason!r}")
         results, mains, _, _ = self._holds_up(self.method)
-        return views.claim(self, mains[0] if reason is None else reason, results, mains, self._without())
+        reason = mains[0] if reason is None else reason
+        return views.claim(self, reason, results, mains, self._without(), lambda: self._shared(reason))
 
     def _without(self):
         """The average chance when one detail is swapped for its value in each past case, for every detail."""
@@ -441,6 +444,34 @@ class Case:
                 found[f] = float(np.mean(score(self.adapter, table, self.target)))
             self._swapped = found
         return self._swapped
+
+    def _shared(self, reason):
+        """How much of a reason's effect was only there because of each other detail, and the chance without both.
+
+        Take both details away. If they added up, the loss is the sum of the two single losses. If each needed
+        the other, it is smaller, and the difference is the part they share. Details can add up in the chance or in
+        its log-odds, so a part counts as shared only if it is there on both scales: the smaller one is used.
+        """
+        used, others = self.used.reset_index(drop=True), [f for f in self.features if f != reason]
+        if not others:
+            return {}
+        sets = [(f,) for f in self.features] + [(reason, f) for f in others]
+        tables = []
+        for names in sets:
+            table = self.row.iloc[np.zeros(len(used), dtype=int)].reset_index(drop=True)
+            for f in names:
+                table[f] = used[f]
+            tables.append(table)
+        chances = np.concatenate([score(self.adapter, t, self.target) for t in tables]).reshape(len(sets), -1)
+        side, shares = 1 if self.chance >= self.limit else -1, dict.fromkeys(others, 1.)
+        for scale in (lambda p: p, lambda p: np.log(np.clip(p, 1e-6, 1 - 1e-6) / (1 - np.clip(p, 1e-6, 1 - 1e-6)))):
+            lost = dict(zip(sets, side * (scale(np.array(self.chance)) - scale(chances).mean(axis=1))))
+            own = lost[(reason,)]
+            for f in others:
+                part = (own + lost[(f,)] - lost[(reason, f)]) / own if own > 1e-12 and lost[(f,)] > 0 else 0.
+                shares[f] = min(shares[f], part)
+        both = chances[len(self.features):].mean(axis=1)
+        return {f: (float(shares[f]), float(c)) for f, c in zip(others, both)}
 
     # Results to reuse or share
 

@@ -84,3 +84,10 @@ def test_a_table_model_is_required():
         integrated_gradients(Plain(), x, x.iloc[[0]], 1)
     with pytest.raises(ValueError, match="needs a PyTorch network"):
         explore(Plain(), x, x.iloc[[0]], target=1).why(method="integrated_gradients")
+
+
+def test_whole_number_columns_can_be_changed_a_little():
+    x = table()
+    x["pay"] = x["pay"].round().astype(int)
+    case = explore(network(), x, x.iloc[[3]], target="late", encode=encode, limit=.5)
+    assert case.shaky_reasons().data.shape[0] == 7

@@ -117,3 +117,44 @@ def test_overview_counts_every_tied_row_without_assigning_it_to_a_feature(tied, 
     assert view.data.main_reason.isna().sum() == tied
     assert set(view.data.loc[view.data.main_reason.isna(), "same_in"]) == {"0 of 7"}
     assert "Tied for first" in view._repr_html_() and f"{tied} cases" in view._repr_html_()
+
+
+class Together:
+    """Flags only when both are bad. ``common`` is bad for nearly everyone."""
+    classes = [0, 1]
+
+    def __init__(self, first, second):
+        self.names = first, second
+
+    def predict_proba(self, frame):
+        a, b = ((frame[n] >= 7).to_numpy() for n in self.names)
+        p = np.where(a & b, .8, .1)
+        return np.column_stack((1 - p, p))
+
+
+def test_two_details_that_need_each_other_are_named_together():
+    rng = np.random.default_rng(0)
+    past = pd.DataFrame({"debt": rng.integers(0, 9, 600), "late": rng.integers(0, 12, 600), "common": rng.integers(6, 30, 600)})
+    row = {"debt": 9, "late": 9, "common": 20}
+    both = explore(Together("debt", "late"), past, row, target=1, limit=.5).check_claim()
+    assert both.checks["comes_first"] and both.checks["drives_score"] and not both.checks["counts_alone"]
+    assert both.verdict == "care" and both._lead.count("Debt") == both._lead.count("Late") == 1
+    assert "Does it count on its own?" in both._repr_html_() and "Without both" in both._repr_html_()
+    # Nearly everyone has the second detail, so the first really is what sets this case apart.
+    one = explore(Together("debt", "common"), past, row, target=1, limit=.5).check_claim()
+    assert one.verdict == "say" and one.checks["counts_alone"] and "Without both" not in one._repr_html_()
+
+
+@pytest.mark.parametrize("link", [lambda z: z / 10, lambda z: 1 / (1 + np.exp(4 - z))])
+def test_details_that_add_up_share_nothing_on_either_scale(link):
+    class Adds:
+        classes = [0, 1]
+
+        def predict_proba(self, frame):
+            p = link(.6 * frame["a"].to_numpy() + .3 * frame["b"].to_numpy())
+            return np.column_stack((1 - p, p))
+
+    rng = np.random.default_rng(1)
+    past = pd.DataFrame({"a": rng.uniform(0, 10, 600), "b": rng.uniform(0, 10, 600)})
+    view = explore(Adds(), past, {"a": 9.5, "b": 9.}, target=1, limit=.55).check_claim()
+    assert view.verdict == "say" and view.together["b"] < 1e-9

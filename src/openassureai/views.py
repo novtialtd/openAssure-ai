@@ -473,7 +473,7 @@ def _count_dots(yes):
             f"<span>{sum(yes)} of {len(yes)}</span></span>")
 
 
-def claim(case, reason, results, mains, without):
+def claim(case, reason, results, mains, without, shared=dict):
     """A claim about one reason, a verdict on it, and the checks behind the verdict."""
     side, name, tries = 1 if case.chance >= case.limit else -1, case.labels.get(reason), len(results)
     chances = [r.prediction for r in results]
@@ -492,8 +492,16 @@ def claim(case, reason, results, mains, without):
     checks["points_this_way"] = side * (case.chance - average) > 0
     passed = checks["comes_first"] + checks["drives_score"]
     verdict = "too_close" if not all(same) else "do_not_say" if not checks["points_this_way"] else ("do_not_say", "care", "say")[passed]
+    # A reason that holds up can still need a second one: then neither is the reason on its own.
+    parts = shared() if verdict in ("say", "care") and lost[reason] > 0 else {}
+    partner = max(parts, key=lambda f: parts[f][0], default=None)
+    if partner is not None and parts[partner][0] < case.SHARED:
+        partner = None
+    checks["counts_alone"] = partner is None
+    if partner is not None:
+        verdict = "care"
     others = [f for f in pd.Series(mains).value_counts().index if f != reason]
-    also = case.labels[others[0] if others else rival] if verdict == "care" and reason is not None else None
+    also = case.labels[partner if partner is not None else others[0] if others else rival] if verdict == "care" and reason is not None else None
     if verdict == "too_close":
         lead = f"Do not give a reason yet. The decision itself changed when we asked again, so a person should review this {case.noun}."
     elif reason is None:
@@ -503,6 +511,8 @@ def claim(case, reason, results, mains, without):
                 f"and the average is {100 * average:.0f}%. The decision comes from where the limit is set: {_limit(case)}.")
     elif verdict == "say":
         lead = f"You can give {name} as the main reason."
+    elif partner is not None:
+        lead = f"Do not give {name} as the only reason. Much of its effect needed {also} as well, so name both."
     elif verdict == "care":
         lead = f"Do not give {name} as the only reason. Name {also} as well."
     elif tied_impact:
@@ -530,6 +540,10 @@ def claim(case, reason, results, mains, without):
                          " Several details had the same effect." if tied_impact else
                          " It did not help this decision." if lost[reason] <= 0 else f" {case.labels[rival]} mattered more.")
             rows += _check("Does it really drive the score?", checks["drives_score"], f"<div class='aw'>{bars}</div>", text)
+            if partner is not None:
+                rows += _check("Does it count on its own?", False, "<div class='aw'>" +
+                               ("" if partner == rival else bar(f"Without {also}", without[partner], "mute")) + bar("Without both", parts[partner][1], "up" if side > 0 else "dn") + "</div>",
+                               f"{100 * min(parts[partner][0], 1):.0f}% of the effect of {name} was there only because of {also}.")
         headings = ["Try", "Chance", "First reason"]
         if reason is not None:
             headings.append(f"{escape(name)}, points")
@@ -539,8 +553,7 @@ def claim(case, reason, results, mains, without):
             for t, c, s, r in zip(_TRIES, chances, same, results)])
         return (f"{rows}<details><summary>See all {tries} tries</summary>{table}"
                 f"<p class='note'>Reasons: {NAMES[case.method]}, compared with {len(case.used):,} past cases. Numbers were changed at random by about 5%.</p></details>{command}"
-                "<p class='note'>A verdict describes the model, not whether the decision is fair or correct. "
-                "How often “Say it” is right has not been tested yet.</p>")
+                "<p class='note'>A verdict describes the model, not whether the decision is fair or correct. “Say it” can be wrong.</p>")
 
     def body(code):
         given = "" if reason == mains[0] else repr(reason)
@@ -553,6 +566,7 @@ def claim(case, reason, results, mains, without):
                          for i, (t, c, s, m, r) in enumerate(zip(_TRIES, chances, same, mains, results), 1)])
     view = View("check_claim", "Can you say this, and stand behind it?", f"“{said}” {VERDICTS[verdict]}. {lead}", body, data)
     view.verdict, view.reason, view.checks, view.without = verdict, reason, checks, dict(without)
+    view.together = {f: part for f, (part, _) in parts.items()}
     # Studio shows these parts in different places.
     view._said, view._lead, view._also, view._proof = said, lead, also, proof
     return view

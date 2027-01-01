@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1
+
+- Fixed: `check_claim` could say “Say it” for one reason when the decision needed two details together. It now says “Say it with care” and names both. `view.together` has the numbers.
+- Fixed: with Captum installed, `shaky_reasons` and `check_claim` stopped with an error for a PyTorch network when a column held whole numbers.
+- Fixed: the page said that “Say it” had not been tested. It has been, now also for networks and texts. [Check a Reason](https://openassure-ai.readthedocs.io/en/latest/check_a_reason.html#what-our-tests-found) has the results, and the two marks that were missed.
+
 ## 2.0.0
 
 The first full release. You no longer need `--pre` to install it.
