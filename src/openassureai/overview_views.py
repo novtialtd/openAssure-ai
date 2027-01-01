@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
-from .views import _POINT, CSS, NAMES, View, _amount, _bar, _choose, _did, _label, _limit, _page, _plots, _signed, _table, _tipped, show
+from .views import _POINT, CSS, NAMES, View, _amount, _bar, _choose, _did, _label, _limit, _page, _plots, _signed, _table, _tipped, show, write_page
 
 SHOWN = 6
 _LOW, _HIGH = np.array([150, 190, 235]), np.array([12, 40, 84])
@@ -312,6 +312,4 @@ def write_report(overview, path, relies, reasons, title):
     parts = "".join(f"<section><h2>{escape(v.title)}</h2>{v._body(False)}</section>" for v in (relies, reasons) if v is not None)
     about = ("<section><p class='note'>An overview describes the model, not the world. A detail that matters here is not proven to cause "
              f"{escape(overview.outcome)}.</p><p class='note'>Made with OpenAssure AI</p></section>")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_page(title, f"<h1>{escape(title)}</h1><p class='lead'>{lead}</p>{parts}{about}"), encoding="utf-8")
-    return path
+    return write_page(path, _page(title, f"<h1>{escape(title)}</h1><p class='lead'>{lead}</p>{parts}{about}"))

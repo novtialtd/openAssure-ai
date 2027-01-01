@@ -5,7 +5,7 @@ from html import escape
 
 import pandas as pd
 
-from .views import CSS, NAMES, View, _agreement, _amount, _bar, _choose, _did, _dots, _label, _order, _page, _plots, _POINT, _ranges, _signed, _table, _tipped, _value_bars
+from .views import CSS, NAMES, View, _agreement, _amount, _bar, _choose, _did, _dots, _label, _order, _page, _plots, _POINT, _ranges, _signed, _table, _tipped, _value_bars, write_page
 
 SHOWN = 6
 
@@ -262,7 +262,4 @@ def write_report(case, path, made, title):
     about = ("<section><h2>About this report</h2><p>It describes how the model reacts to the words. It does not show that the answer is right.</p>"
              f"<details><summary>Technical details</summary>{details}</details><p class='note'>Made with OpenAssure AI</p></section>")
     name = f"<p class='q'>{escape(case.name)}</p>" if case.name else ""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_page(title, f"{name}<h1>{escape(title)}</h1><p class='big'>{escape(case.text)}</p><p class='lead'>{_facts(case)}</p>{parts}{about}"),
-                    encoding="utf-8")
-    return path
+    return write_page(path, _page(title, f"{name}<h1>{escape(title)}</h1><p class='big'>{escape(case.text)}</p><p class='lead'>{_facts(case)}</p>{parts}{about}"))

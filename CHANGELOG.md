@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+- Fixed: in a notebook, `report` and `export_html` showed only the file name. They now show the saved page too.
+
 ## 2.0.0rc23
 
 - Changed: every plot now explains its marks when you point at them or tap them. Before, the whole-model plots, **Agreement** and some of the text plots did not.

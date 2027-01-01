@@ -14,6 +14,24 @@ NAMES = {"shap": "SHAP", "exact": "Exact Shapley", "lime": "LIME", "integrated_g
 SHOWN = 5
 
 
+class SavedPage(type(Path())):
+    """The path of a saved page. As the last line of a notebook cell, it shows the page."""
+
+    def _repr_html_(self):
+        if not self.is_file():
+            return None
+        page = escape(self.read_text(encoding="utf-8"))
+        return (f"<p>Saved as <b>{escape(self.name)}</b></p><iframe title='Saved page' sandbox srcdoc='{page}' "
+                "style='width:100%;height:600px;border:1px solid #dce4ed;background:#fff'></iframe>")
+
+
+def write_page(path, page):
+    path = SavedPage(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(page, encoding="utf-8")
+    return path
+
+
 def pretty(name):
     text = str(name).replace("_", " ").strip()
     return text[:1].upper() + text[1:]
@@ -63,10 +81,7 @@ class View:
 
     def export_html(self, path):
         """Save this view as a page of its own."""
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(_page(self.title, f"<h1>{escape(self.title)}</h1>{self._body(False)}"), encoding="utf-8")
-        return path
+        return write_page(path, _page(self.title, f"<h1>{escape(self.title)}</h1>{self._body(False)}"))
 
     def __repr__(self):
         return f"{self.title}: {self.summary}"
@@ -835,10 +850,7 @@ def write_report(case, path, made, title):
     about = (f"<section><h2>About this report</h2><p>It describes how the model behaves. It does not prove what causes {escape(case.outcome)}. "
              f"{_compared(case)}</p><details><summary>Technical details</summary>{details}</details><p class='note'>Made with OpenAssure AI</p></section>")
     name = f"<p class='q'>{escape(case.name)}</p>" if case.name else ""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_page(title, f"{name}<h1>{escape(title)}</h1><p class='lead'>{lead}</p>{parts}{about}"), encoding="utf-8")
-    return path
+    return write_page(path, _page(title, f"{name}<h1>{escape(title)}</h1><p class='lead'>{lead}</p>{parts}{about}"))
 
 
 def _page(title, body):
