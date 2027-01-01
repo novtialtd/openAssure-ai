@@ -196,3 +196,21 @@ def test_networks_work_without_captum_and_say_how_to_add_it(monkeypatch):
     assert "openassureai[captum]" not in page(case.why(method=case.method))
     with pytest.raises(ValueError, match=r"openassureai\[captum\]"):
         case.why(method="integrated_gradients")
+
+
+def test_every_mark_explains_itself(overview):
+    def tips(view):
+        html = page(view)
+        assert "Point at a" in html
+        return re.findall(r"<span class='tip'>(.*?)</span>", html)
+
+    moves = overview._contributions()
+    bars = dict(zip(overview.relies_on(plot="bars").data["detail"], tips(overview.relies_on(plot="bars"))))
+    for name, text in bars.items():
+        up, down = (moves[name] >= .0005).sum(), (moves[name] <= -.0005).sum()
+        assert text.startswith(f"Raised the chance for {up} of 24 applicants and lowered it for {down}.")
+    every = tips(overview.relies_on(plot="every_case"))
+    assert len(every) == (24 + 1) * len(WEIGHTS) and sum("for this applicant." in t for t in every) == 24 * len(WEIGHTS)
+    assert all("the score" in t for t in tips(overview.relies_on(method="permutation")))
+    reasons = overview.main_reasons()
+    assert sum(int(re.search(r"for (\d+) applicant", t)[1]) for t in tips(reasons)) == reasons.total

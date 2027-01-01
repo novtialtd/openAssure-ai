@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
-from .views import CSS, NAMES, View, _bar, _choose, _label, _limit, _page, _plots, _table, show
+from .views import _POINT, CSS, NAMES, View, _amount, _bar, _choose, _did, _label, _limit, _page, _plots, _signed, _table, _tipped, show
 
 SHOWN = 6
 _LOW, _HIGH = np.array([150, 190, 235]), np.array([12, 40, 84])
@@ -36,10 +36,25 @@ def _order(size):
 
 
 def _bars(rows):
-    most = max(size for _, size, _ in rows) or 1
+    """``rows`` holds (name, size, size in words, explanation)."""
+    most = max(r[1] for r in rows) or 1
     return "<div class='why flat'>" + "".join(
-        f"<div class='st'>{_label(name)}{_bar('ink', 0, max(0, size) / most * 100)}<span class='v'>{escape(text)}</span></div>"
-        for name, size, text in rows) + "</div>"
+        _line(name, _bar("ink", 0, max(0, size) / most * 100), escape(text), more) for name, size, text, more in rows) + "</div>"
+
+
+def _line(name, track, out, text):
+    """A row that explains itself when someone points at it, tabs to it or taps it."""
+    said, tip = _tipped(f"{name}. {text}")[0], _tipped(text)[1]
+    return f"<div class='st h' {said}>{_label(name)}{track}<span class='v'>{out}</span>{tip}</div>"
+
+
+def _spread(overview, sizes):
+    """In how many cases one detail raised and lowered the chance, and its largest move."""
+    sizes = 100 * np.asarray(sizes)
+    up, down = (int((side * sizes >= .05).sum()) for side in (1, -1))
+    most = sizes[np.abs(sizes).argmax()]
+    text = f"Raised the chance for {up:,} of {_count(len(sizes), overview.noun)} and lowered it for {down:,}."
+    return text + (f" The largest move for one {overview.noun} was {_amount(most)}." if _signed(most) != "0" else "")
 
 
 def _same(contributions):
@@ -55,13 +70,14 @@ def _points(size):
     return "under 1 point" if size < .5 else "1 point" if size < 1.5 else f"{size:.0f} points"
 
 
-def _ranked(overview, size):
+def _ranked(overview, size, contributions):
     order = _order(size)
     shown = order if len(order) <= SHOWN + 1 else order[:SHOWN]
-    rows = [(overview.labels[f], size[f], _points(size[f])) for f in shown]
+    rows = [(overview.labels[f], size[f], _points(size[f]), _spread(overview, contributions[f])) for f in shown]
     rest = [size[f] for f in order[len(shown):]]
     if rest:
-        rows.append((f"The other {len(rest)} details", sum(rest), f"{_points(sum(rest))} together"))
+        rows.append((f"The other {len(rest)} details", sum(rest), f"{_points(sum(rest))} together",
+                     f"{_and([overview.labels[f] for f in order[len(shown):]])}."))
     return _bars(rows)
 
 
@@ -88,7 +104,7 @@ def _swarm(overview, contributions, order):
         for i in np.argsort(sizes[:, j], kind="stable"):
             strips.setdefault(int(place(sizes[i, j]) / 100 * _WIDTH // _DOT), []).append(i)
         dots = ""
-        for members in strips.values():
+        for members in strips.values():    # A dot's own words come right after it.
             members = members[::2] + members[1::2][::-1]
             gap = min(_DOT, _TALL / max(len(members) - 1, 1))
             for n, i in enumerate(members):
@@ -98,12 +114,17 @@ def _swarm(overview, contributions, order):
                     kind = " class='wd'" if word else ""
                     colour = "" if word else f";background:rgb({','.join(str(int(c)) for c in _LOW + (_HIGH - _LOW) * rank[i])})"
                 dots += f"<em{kind} style='left:{place(sizes[i, j]):.2f}%;top:calc(50% + {(n - (len(members) - 1) / 2) * gap:.1f}px){colour}'></em>"
-        rows += f"<div class='st'>{_label(overview.labels[f])}<span class='tr'><s style='left:{place(0):.2f}%'></s>{dots}</span></div>"
+                value = "left blank" if missing[i] else show(overview.used[f].iloc[i])
+                size = "hardly moved the chance" if _signed(sizes[i, j]) == "0" else f"{_did(sizes[i, j])} by {_amount(sizes[i, j])[1:]}"
+                dots += f"<span class='tip'>{escape(f'{overview.labels[f]}, {value}: {size} for this {overview.noun}.')}</span>"
+        text = _spread(overview, contributions[f])
+        said, tip = _tipped(f"{overview.labels[f]}. {text}")[0], _tipped(text)[1]
+        rows += f"<div class='st'><b class='h' {said}>{escape(overview.labels[f])}{tip}</b><span class='tr'><s style='left:{place(0):.2f}%'></s>{dots}</span></div>"
     zero = f"<span class='zero' style='left:{place(0):.2f}%'>0</span>" if 30 < place(0) < 70 else ""
     ends = ("0" if low == 0 else f"Lowered by {show(-low)}", "0" if high == 0 else f"Raised by {show(high)}")
     key = "<span>Low value <i></i> High value</span>" + ("<span><u></u>Left blank</span>" if blank else "") + (
         "<span><u class='wd'></u>Words, which have no low or high</span>" if words else "")
-    return (f"<div class='why flat sw' role='img' aria-label='How each detail moved the chance for {escape(_count(len(sizes), overview.noun))}'>{rows}"
+    return (f"<div class='why flat sw' role='group' aria-label='How each detail moved the chance for {escape(_count(len(sizes), overview.noun))}'>{rows}"
             f"<div class='st ax'><b></b><span class='tr'><span>{ends[0]}</span>{zero}<span>{ends[1]}</span></span></div></div>"
             f"<p class='key ks ramp'>{key}</p>" + _reading(overview, contributions, order[0]))
 
@@ -127,10 +148,10 @@ def _shaps(overview, method, contributions, plot, code):
     size = (100 * contributions.abs().mean()).to_dict()
     order = _order(size)
     every = f"Every {overview.noun}"
-    plots = [("Ranked bars", "bars", f"How far each detail moves the chance of {overview.outcome}, up or down, for the average {overview.noun}.",
-              _ranked(overview, size)),
+    plots = [("Ranked bars", "bars", f"How far each detail moves the chance of {overview.outcome}, up or down, for the average {overview.noun}. {_POINT.format('bar')}",
+              _ranked(overview, size, contributions)),
              (every, "every_case", f"Each dot is one {overview.noun}. Dots on the right had a higher chance of {overview.outcome} because of "
-              "that detail. Darker dots have a higher value.", _swarm(overview, contributions, order[:SHOWN]))]
+              f"that detail. Darker dots have a higher value. {_POINT.format('dot or a name')}", _swarm(overview, contributions, order[:SHOWN]))]
     used, given, same = len(overview.used), len(overview.cases), _same(contributions)
     picked = f", picked at random from {given:,}" if given > used else ""
     check = "Split at random into two halves, "
@@ -159,7 +180,9 @@ def _permuted(overview, code):
     order = _order(drop)
     shown = order if len(order) <= SHOWN + 1 else order[:SHOWN]
     text = lambda v: f"{v:.3f} lower" if v >= .0005 else "no lower"
-    html = _bars([(overview.labels[f], drop[f], text(drop[f])) for f in shown])
+    more = lambda v: (f"With this detail shuffled, the score falls from {auc:.3f} to {auc - v:.3f}." if v >= .0005 else
+                      "With this detail shuffled, the score does not fall. The model can do without it here.")
+    html = _bars([(overview.labels[f], drop[f], text(drop[f]), more(drop[f])) for f in shown])
     score = f"The score is AUC: {auc:.2f} now, and 0.5 would be guessing."
     if auc < .55:
         score += " This model hardly beats guessing here, so these results say little."
@@ -169,7 +192,7 @@ def _permuted(overview, code):
     close = [_and([overview.labels[f] for f in g]) for g in _unsure(shown, tries)]
     unsure = f" Too close to put in order: {'; '.join(close)}." if close else ""
     command = "<p class='cmd'>In code: <code>overview.relies_on(method=\"permutation\")</code></p>" if code else ""
-    return (f"<p class='cap'>How much worse the model ranks {escape(many(overview.noun))} when one detail is shuffled between them.</p>{html}"
+    return (f"<p class='cap'>How much worse the model ranks {escape(many(overview.noun))} when one detail is shuffled between them. {_POINT.format('bar')}</p>{html}"
             f"<p class='note'>{score}</p>{command}<p class='note'><b>Permutation importance</b> asks a different question: what the model needs to be right. "
             f"It uses what really happened to {_count(asked, escape(overview.noun))}.{escape(unsure)}</p>")
 
@@ -246,12 +269,14 @@ def main_reasons(overview, decision, answers):
                 if wide:
                     bars += f"<i class='{look}{' all' if look == 'sh' and not left else ''}' style='left:{left:.2f}%;width:{wide:.2f}%'></i>"
                     left += wide
-            rows += f"<div class='st'>{_label(label)}<span class='tr'>{bars}</span><span class='v'>{_count(int(mask.sum()), escape(overview.noun))}</span></div>"
+            kinds = [f"{parts[k]} {name}" for k, name in (("steady", "steady"), ("shaky", "shaky"), ("too_close", "too close to call")) if parts.get(k, 0)]
+            text = f"{'No single reason led' if f is None else 'The main reason'} for {_count(int(mask.sum()), overview.noun)}: {_and(kinds)}."
+            rows += _line(label, f"<span class='tr'>{bars}</span>", _count(int(mask.sum()), escape(overview.noun)), text)
         others = counts.iloc[8:]
         more = f"<p class='note'>{len(others)} other details were the main reason for {_count(int(others.sum()), escape(overview.noun))}.</p>" if len(others) else ""
         given = "" if decision == "above" else 'decision="below"'
         command = f"<p class='cmd'>In code: <code>overview.main_reasons({given})</code></p>" if code else ""
-        return (f"<p><b>{escape(summary)}</b> {rest}</p><p class='cap'>The main reason for each {escape(overview.noun)}, checked with Shaky Reasons.</p>"
+        return (f"<p><b>{escape(summary)}</b> {rest}</p><p class='cap'>The main reason for each {escape(overview.noun)}, checked with Shaky Reasons. {_POINT.format('bar')}</p>"
                 f"<div class='why flat'>{rows}</div><p class='key ks'><span><i class='ink'></i>Steady: the same main reason every time</span>"
                 f"<span><i class='sh all'></i>Shaky: the leader changed or tied</span>"
                 f"<span><i class='mute'></i>Too close to call: the decision itself changed</span></p>{more}{command}")

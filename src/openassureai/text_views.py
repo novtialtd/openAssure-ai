@@ -5,7 +5,7 @@ from html import escape
 
 import pandas as pd
 
-from .views import CSS, NAMES, View, _amount, _bar, _choose, _did, _dots, _label, _order, _page, _plots, _POINT, _ranges, _signed, _table, _value_bars
+from .views import CSS, NAMES, View, _agreement, _amount, _bar, _choose, _did, _dots, _label, _order, _page, _plots, _POINT, _ranges, _signed, _table, _tipped, _value_bars
 
 SHOWN = 6
 
@@ -32,15 +32,23 @@ def _marked(case, mark):
     return html + escape(case.text[at:])
 
 
+def _pushed(case, value):
+    what = f"the chance of {_q(case.target)}"
+    return f"Hardly moved {what}." if _signed(100 * value) == "0" else f"{_did(value, what).capitalize()} by {_amount(100 * value)[1:]}."
+
+
 def _coloured(case, values, name=""):
     most = max(map(abs, values.values())) or 1
 
     def mark(i, word):
         part = abs(values[i]) / most
-        if part < .06:
-            return f"<span>{word}</span>"
+        moved = _pushed(case, values[i])
+        text = f"{_q(case.words[i])} {moved[0].lower()}{moved[1:]}"    # It opens below the text, so it names the word.
+        if part < .06:    # Words without a colour are not tab stops: a long text can have many.
+            return f"<span class='h'>{word}<span class='tip'>{escape(text)}</span></span>"
+        said, tip = _tipped(text)
         colour = "208,88,43" if values[i] > 0 else "42,111,196"
-        return f"<span class='{'more' if values[i] > 0 else 'less'}' style='background:rgba({colour},{.12 + .5 * part:.2f})'>{word}</span>"
+        return f"<span class='h {'more' if values[i] > 0 else 'less'}' {said} style='background:rgba({colour},{.12 + .5 * part:.2f})'>{word}{tip}</span>"
     return f"{f'<h4 class=by>{escape(name)}</h4>' if name else ''}<p class='say'>{_marked(case, mark)}</p>"
 
 
@@ -75,7 +83,7 @@ def why(case, methods, plot, skipped):
         pages = []
         for method in methods:
             values = case.explanation(method).values
-            plots = [("Highlighted words", "words", f"What each word did to the chance of {_q(case.target)}.", _coloured(case, values) + _key(case)),
+            plots = [("Highlighted words", "words", f"What each word did to the chance of {_q(case.target)}. {_POINT.format('word')}", _coloured(case, values) + _key(case)),
                      ("Ranked bars", "bars", f"The longer the bar, the more that word moved the chance of {_q(case.target)}. {_POINT.format('bar')}", _bars(case, values))]
             pages.append((NAMES[method], _plots("why", plots, plot, code, "" if method == case.method else f'method="{method}"') +
                           f"<p class='note'>{about[method]}</p>"))
@@ -150,17 +158,14 @@ def second(case, first, a, other, b, plot):
     else:
         head = "They disagree on the strongest word."
         rest = f"{na} says {_q(case.words[oa[0]])}. {nb} says {_q(case.words[ob[0]])}. Do not name one word as the reason."
-    n = min(5, len(oa))
-    y = lambda i: (i + .5) / n * 100
-    lines = "".join(f"<line x1='0' y1='{y(i):.2f}' x2='100' y2='{y(ob.index(f)):.2f}'{'' if ob.index(f) == i else ' class=x'} ></line>"
-                    for i, f in enumerate(oa[:n]) if ob.index(f) < n)
-    column = lambda name, order: f"<div class='col'><h4>{name}</h4><ol>{''.join(f'<li>{escape(case.words[i])}</li>' for i in order[:n])}</ol></div>"
-    slope = (f"<div class='slope'>{column(na, oa)}<svg viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true' style='height:{48 * n}px'>"
-             f"{lines}</svg>{column(nb, ob)}</div>")
+    found = {na: a.values, nb: b.values}
+    slope = _agreement((na, nb), (oa, ob), lambda i: _name(case, i).replace("“", "").replace("”", ""),
+                       lambda m, i: f"it {_pushed(case, found[m][i])[0].lower()}{_pushed(case, found[m][i])[1:]}")
 
     def body(code):
-        plots = [("Side by side", "sides", "The same text, coloured by each method.", _coloured(case, a.values, na) + _coloured(case, b.values, nb) + _key(case)),
-                 ("Agreement", "agreement", "The strongest word is at the top of each list. A flat line means both methods put it in the same place.", slope)]
+        plots = [("Side by side", "sides", f"The same text, coloured by each method. {_POINT.format('word')}", _coloured(case, a.values, na) + _coloured(case, b.values, nb) + _key(case)),
+                 ("Agreement", "agreement", "The strongest word is at the top of each list. A flat line means both methods put it in the same place. " +
+                  _POINT.format("word"), slope)]
         return f"<p><b>{escape(head)}</b> {escape(rest)}</p>" + _plots("second_opinion", plots, plot, code, f'"{first}", "{other}"')
 
     data = pd.DataFrame({"position": oa, "word": [case.words[i] for i in oa], first: [a.values[i] for i in oa], other: [b.values[i] for i in oa],
@@ -194,21 +199,31 @@ def tipping(case, now, ones, is_target, fewest, proven, there, plot):
     if limit is not None:
         at = " class='before'" if limit > .6 else ""
         line = f"<div class='lim' style='--x:{limit:.4f}'><span{at}>{escape(str(case.target))} from {100 * limit:g}%</span></div>"
-    row = lambda name, chance, yes: (f"<div class='st'>{_label(name)}{_bar('up' if yes else 'dn', 0, 100 * chance)}"
-                                     f"<span class='v'>{_percent(chance)} {target}</span></div>")
-    one = (f"<div class='why{'' if line else ' flat'}'>{line}{row('As written', case.chance, now)}" +
-           "".join(row(f"Without {_q(case.words[i])}", float(ones[i]), bool(is_target[i])) for i in order[:SHOWN]) + "</div>")
+
+    def without(i):
+        change = 100 * (float(ones[i]) - case.chance)
+        moved = f"hardly changes the chance of {_q(case.target)}" if _signed(change) == "0" else \
+            f"{'raises' if change > 0 else 'lowers'} the chance of {_q(case.target)} by {_amount(change)[1:]}"
+        return f"Hiding only this word {moved}. {'That flips the answer.' if i in flips else 'The answer stays the same.'}"
+
+    def row(name, chance, yes, text):
+        said, tip = _tipped(f"{name}. {text}")[0], _tipped(text)[1]
+        return (f"<div class='st h' {said}>{_label(name)}{_bar('up' if yes else 'dn', 0, 100 * chance)}"
+                f"<span class='v'>{_percent(chance)} {target}</span>{tip}</div>")
+
+    one = (f"<div class='why{'' if line else ' flat'}'>{line}{row('As written', case.chance, now, 'The whole text, with no word hidden.')}" +
+           "".join(row(f"Without {_q(case.words[i])}", float(ones[i]), bool(is_target[i]), without(i)) for i in order[:SHOWN]) + "</div>")
     if len(order) > SHOWN:
         one += f"<p class='note'>The {SHOWN} words that come closest to flipping the answer, or flip it, are shown.</p>"
-    plots = [("One word at a time", "one_word", "Each row hides one word and asks the model again.", one)]
+    plots = [("One word at a time", "one_word", f"Each row hides one word and asks the model again. {_POINT.format('bar')}", one)]
     if fewest is not None:
-        text = _marked(case, lambda i, word: f"<del>{word}</del>" if i in fewest else f"<span>{word}</span>")
+        text = _marked(case, lambda i, word: f"<del class='h' {_tipped(f'{case.words[i]}. {without(i)}')[0]}>{word}{_tipped(without(i))[1]}</del>" if i in fewest else f"<span>{word}</span>")
         what = "this word" if len(fewest) == 1 else f"these {len(fewest)} words"
         chance = float(there[case._index])
         after = case.classes[int(there.argmax())]
         turned = f", and the answer becomes {_q(after)}" if case.limit is None and after != case.target else ""
         caption = "The fewest words that flip the answer." if proven else "A small set of words that flips the answer. There may be a smaller one."
-        plots.append(("Fewest words", "fewest", f"{caption} Crossed-out words are hidden.",
+        plots.append(("Fewest words", "fewest", f"{caption} Crossed-out words are hidden. {_POINT.format('crossed-out word')}",
                       f"<p class='say'>{text}</p><p class='res'>Chance of {target}: {_percent(case.chance)} as written, "
                       f"<b>{_percent(chance)} with {what} hidden</b>{escape(turned)}</p>"))
 

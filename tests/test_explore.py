@@ -403,3 +403,13 @@ def test_wrong_settings_are_refused(change):
 def test_a_model_without_probabilities_is_refused():
     with pytest.raises(TypeError, match="probabilities"):
         explore(object(), past(), ROW, target="missed")
+
+
+def test_agreement_says_what_each_method_found(case):
+    view = case.second_opinion("exact", "lime", plot="agreement")
+    html = view._body(True)
+    tips = re.findall(r"<span class='tip'>(.*?)</span>", html)
+    assert "Point at a name" in html and len(tips) == html.count("tabindex='0'") == 2 * len(WEIGHTS)
+    first = view.data.iloc[0]
+    assert tips[0].startswith(f"Exact Shapley puts it at number 1: it raised the chance by {100 * first['exact']:.0f} points. "
+                              f"LIME puts it at number {first['lime_place']}: it ")

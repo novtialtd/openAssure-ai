@@ -20,7 +20,7 @@ from ..binding import TabularBinding
 from ..case import Case
 from ..monitoring import canonical
 from ..overview import Overview
-from ..overview_views import _and, _bars, many
+from ..overview_views import _and, _bars, _spread, many
 from ..tables import is_missing, plain
 from .web import Cell, Wire
 
@@ -190,14 +190,16 @@ class Decisions:
         if counts:
             top = sorted(counts, key=lambda f: (-counts[f], o.features.index(f)))[:6]
             found.append({"name": "Main reasons", "text": f"How many {many(o.noun)} had each main reason.",
-                          "html": _bars([(o.labels[f], counts[f], str(counts[f])) for f in top])})
+                          "html": _bars([(o.labels[f], counts[f], str(counts[f]),
+                                         f"The main reason for {counts[f]} of {sum(counts.values())} {many(o.noun)} with one.") for f in top])})
         done = [self.cases[i] for i, claim in self.claims.items() if claim]
         if done:
-            size = {f: 100 * float(np.mean([abs(c.explanation().values[f]) for c in done])) for f in o.features}
+            moves = {f: [c.explanation().values[f] for c in done] for f in o.features}
+            size = {f: 100 * float(np.mean(np.abs(moves[f]))) for f in o.features}
             top = sorted(size, key=lambda f: -size[f])[:6]
             found.append({"name": "What the model relies on",
                           "text": f"How far each detail moves the chance, on average, for all {len(done)} {many(o.noun)}.",
-                          "html": _bars([(o.labels[f], size[f], f"{size[f]:.0f} points") for f in top])})
+                          "html": _bars([(o.labels[f], size[f], f"{size[f]:.0f} points", _spread(o, moves[f])) for f in top])})
         return {"plots": found}
 
     # One case

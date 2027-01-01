@@ -545,11 +545,29 @@ def claim(case, reason, results, mains, without):
 
 # Second Opinion
 
+def _agreement(names, orders, label, did):
+    """Two lists, strongest first, joined by lines. ``did`` says what one method found for one item."""
+    n = min(7, len(orders[0]))
+    y = lambda i: (i + .5) / n * 100
+    here, there = orders
+    lines = "".join(f"<line x1='0' y1='{y(i):.2f}' x2='100' y2='{y(there.index(f)):.2f}'{'' if there.index(f) == i else ' class=x'} ></line>"
+                    for i, f in enumerate(here[:n]) if there.index(f) < n)
+
+    def column(name, order):
+        rows = ""
+        for f in order[:n]:
+            text = " ".join(f"{m} puts it at number {o.index(f) + 1}: {did(m, f)}" for m, o in zip(names, orders))
+            said, tip = _tipped(f"{label(f)}. {text}")[0], _tipped(text)[1]
+            rows += f"<li class='h' {said}>{escape(label(f))}{tip}</li>"
+        return f"<div class='col'><h4>{escape(name)}</h4><ol>{rows}</ol></div>"
+    return (f"<div class='slope'>{column(names[0], here)}<svg viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true' style='height:{48 * n}px'>"
+            f"{lines}</svg>{column(names[1], there)}</div>")
+
+
 def second(case, first, a, other, b, plot):
     va, vb = a.values, b.values
     oa, ob = _order(va), _order(vb)
     same = next((i for i, (x, y) in enumerate(zip(oa, ob)) if x != y), len(oa))
-    top = oa[:7]
     against = [f for f in oa[:SHOWN] if va[f] * vb[f] < 0]
     na, nb = NAMES[first], NAMES[other]
     if same > 1:
@@ -565,26 +583,25 @@ def second(case, first, a, other, b, plot):
 
     def sides():
         def bar(name, value, most):
-            text = "hardly moved the chance." if _signed(100 * value) == "0" else f"it {_did(value)} by {_amount(100 * value)[1:]}."
-            said, tip = _tipped(f"{name}: {text}")
+            said, tip = _tipped(f"{name}: {moved(value)}")
             return (f"<p class='h' {said}><span>{escape(name)}</span><i class='{'up' if value > 0 else 'dn'}' style='--w:{abs(value) / most if most else 0:.4f}'></i>"
                     f"<em>{_signed(100 * value)}</em>{tip}</p>")
         ma, mb = abs(va[oa[0]]), abs(vb[ob[0]])
         return ("<div class='duo two'>" + "".join(f"<div>{_label(case.labels[f])}<div>{bar(na, va[f], ma)}{bar(nb, vb[f], mb)}</div></div>" for f in oa[:6]) +
                 "</div>" + _COLOURS)
 
+    def moved(value):
+        return "it hardly moved the chance." if _signed(100 * value) == "0" else f"it {_did(value)} by {_amount(100 * value)[1:]}."
+
     def agreement():
-        n = min(7, len(oa))
-        y = lambda i: (i + .5) / n * 100
-        lines = "".join(f"<line x1='0' y1='{y(i):.2f}' x2='100' y2='{y(ob.index(f)):.2f}'{'' if ob.index(f) == i else ' class=x'} ></line>"
-                        for i, f in enumerate(top[:n]) if ob.index(f) < n)
-        column = lambda name, order: f"<div class='col'><h4>{escape(name)}</h4><ol>{''.join(f'<li>{escape(case.labels[f])}</li>' for f in order[:n])}</ol></div>"
-        return (f"<div class='slope'>{column(na, oa)}<svg viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true' style='height:{48 * n}px'>"
-                f"{lines}</svg>{column(nb, ob)}</div>")
+        found = {na: va, nb: vb}
+        return _agreement((na, nb), (oa, ob), case.labels.get, lambda m, f: moved(found[m][f]))
 
     def body(code):
-        plots = [("Side by side", "sides", "Each method's longest bar is its strongest reason. Compare the order and the colours, not the exact lengths.", sides()),
-                 ("Agreement", "agreement", "The strongest reason is at the top of each list. A flat line means both methods put it in the same place.", agreement())]
+        plots = [("Side by side", "sides", "Each method's longest bar is its strongest reason. Compare the order and the colours, not the exact lengths. " +
+                  _POINT.format("bar"), sides()),
+                 ("Agreement", "agreement", "The strongest reason is at the top of each list. A flat line means both methods put it in the same place. " +
+                  _POINT.format("name"), agreement())]
         head = summary if same else summary.split(". ", 1)[0] + "."
         rest = "" if same else summary.split(". ", 1)[1]
         return (f"<p><b>{escape(head)}</b> {escape(' '.join(([rest] if rest else []) + notes))}</p>" +
@@ -864,6 +881,9 @@ CSS = (".oa{--o:#d0582b;--b:#2a6fc4;--k:#17253b;--m:#526477;--l:#dce4ed;color-sc
        ".oa .vb{--c:0px;padding-top:0}.oa .side p u{display:flex;align-items:center;gap:6px;text-decoration:none;margin-top:4px}.oa .side.dn p u{flex-direction:row-reverse}.oa .side.dn p u i{margin:0}.oa .side p u i{flex:none;margin:0;color:#fff;font:600 13px/20px 'Segoe UI',system-ui,sans-serif;text-align:center}.oa .side em{font-style:normal;font-weight:600;font-size:13px}.oa .side.up em{color:#a63d14}.oa .side.dn em{color:#1f5a9e}.oa .side p .tip{margin:0;left:0;white-space:normal;text-align:left;line-height:1.5;color:#3d4c60}"
        ".oa .side .tip,.oa .dots .tip,.oa .map .tip,.oa .duo .tip{font-weight:400;font-size:14px}.oa .side p:not(:hover):not(:focus) .tip{display:none}.oa .side p:hover .tip,.oa .side p:focus .tip{display:block}.oa .dots{position:relative}.oa .dots .h{position:static;line-height:0;border-radius:50%;cursor:default}.oa .dots .tip{left:0;right:auto;top:calc(100% + 6px);line-height:1.5}"
        ".oa .duo .two em,.oa .two em{font-weight:600}.oa .two p i{width:calc(var(--w)*(100% - 150px))}.oa .duo p .tip{color:#3d4c60;line-height:1.5}.oa .pt{outline:0}.oa .pt:focus-visible{box-shadow:0 0 0 3px #7fb0e0}.oa .map .tip{left:10px;right:10px;width:fit-content;max-width:calc(100% - 20px)}.oa .map .hi{top:10px}.oa .map .lo{top:auto;bottom:10px}.oa .pt:hover+.tip,.oa .pt:focus+.tip{display:block}.oa .map:has(.pt:hover) .pt:focus:not(:hover)+.tip{display:none}"
+       ".oa .slope .tip{left:0;right:auto;top:calc(100% - 8px);width:min(330px,74cqw);text-align:left}.oa .slope .col:last-child .tip{left:auto;right:0}.oa .slope .h:hover,.oa .slope .h:focus{color:#1f5f8b}"
+       ".oa .say{position:relative}.oa .say .h{position:static;cursor:default}.oa .say .h:hover,.oa .say .h:focus{box-shadow:0 0 0 2px #1f5f8b}.oa .say .tip{left:0;right:auto;max-width:100%;padding:8px 12px;border-radius:8px;white-space:normal;margin-top:4px;font-weight:400;text-decoration:none}"
+       ".oa .sw b.h{justify-self:stretch;outline:0;cursor:default}.oa .sw .tip{left:0;right:auto;font-weight:400}.oa .sw b .tip{width:min(330px,74cqw);top:100%}.oa .sw .tr .tip{width:max-content;max-width:100%;top:calc(100% - 6px)}.oa .sw em:hover{opacity:1;box-shadow:0 0 0 3px #1f5f8b}.oa .sw em:hover+.tip{display:block}.oa .sw em::after{content:'';position:absolute;inset:-1px}"
        ".oa .rd{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--k)}.oa .rd::after{content:'';position:absolute;inset:-9px}"
        ".oa .ck{display:grid;grid-template-columns:1fr 290px 112px;gap:16px;align-items:center;padding:11px 0;border-bottom:1px solid var(--l)}.oa .ck>b{font-weight:600;font-size:15px}.oa .ck strong{font-size:14px}.oa .ck .bad{color:#a63d14}.oa .seven{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--m)}.oa .seven i{width:15px;height:15px;border-radius:50%;background:var(--k);border:2px solid var(--k)}.oa .seven .no{background:#fff}.oa .seven span{margin-left:6px}"
        ".oa .aw p{display:grid;grid-template-columns:1fr 100px 38px;gap:8px;align-items:center;font-size:14px;line-height:1.25;margin:3px 0}.oa .aw u{position:relative;height:12px;display:block;text-decoration:none}.oa .aw u i{display:block;height:12px;border-radius:3px}.oa .aw s{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--k)}.oa .aw em{font-style:normal}.oa .cl details{margin-top:10px;overflow-x:auto}.oa .cl table{font-size:14px}.oa .cl th,.oa .cl td{padding:6px 14px 6px 0}.oa.page:has(.cl) h1{font-size:26px}"

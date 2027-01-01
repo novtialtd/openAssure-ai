@@ -158,3 +158,12 @@ def test_wrong_requests_are_refused():
         explore_text(object(), "two words")
     with pytest.raises(TypeError):
         explore_text(Adds(), None)
+
+
+def test_every_word_and_row_explains_itself():
+    case = explore_text(Adds(), "Awful room, but lovely staff.", target="bad")
+    tips = re.findall(r"<span class='tip'>(.*?)</span>", case.why(plot="words")._body(True))
+    assert len(tips) == len(case.words)
+    assert tips[0] == "“Awful” raised the chance of “bad” by 30 points." and tips[1] == "“room” hardly moved the chance of “bad”."
+    rows = re.findall(r"<span class='tip'>(.*?)</span>", case.tipping_points(plot="one_word")._body(True))
+    assert len(rows) == 6 and any("by 25 points. That flips the answer." in r for r in rows)

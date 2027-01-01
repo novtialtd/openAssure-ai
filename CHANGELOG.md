@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed: every plot now explains its marks when you point at them or tap them. Before, the whole-model plots, **Agreement** and some of the text plots did not.
 - New: the documentation is online at [openassure-ai.readthedocs.io](https://openassure-ai.readthedocs.io).
 - Changed: the Google Colab notebooks use real public data. There are five: **Start here**, **Explain a credit decision**, **Check a whole model**, **Explain a text** and **Methods and plots**. They replace the three with made-up data.
 

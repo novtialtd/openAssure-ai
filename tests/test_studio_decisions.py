@@ -144,6 +144,7 @@ def test_plots_count_every_case(app, listed):
     for side, over in (("above", True), ("below", False)):
         found = call(app, "GET", f"/v1/decisions/plots/{side}").json()["plots"]
         assert [p["name"] for p in found][-1] == "What the model relies on"
+        assert all(p["html"].count("class='tip'") == p["html"].count("class='st h'") > 0 for p in found)
         assert any(r["over"] == over for r in listed)
     assert call(app, "GET", "/v1/decisions/plots/other").status_code == 422
 
