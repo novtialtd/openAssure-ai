@@ -12,7 +12,7 @@ copyright = "NOVTIA LTD"
 release = version = tomllib.loads((HERE.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 
 extensions = ["myst_parser", "sphinx.ext.autodoc", "sphinx.ext.autosummary", "sphinx.ext.napoleon", "oa_run"]
-# views.md is the guide on GitHub until this site is online. releasing.md is for maintainers.
+# views.md only points older links here. releasing.md is for maintainers.
 exclude_patterns = ["views.md", "releasing.md", "_examples"]
 templates_path = ["_templates"]
 myst_heading_anchors = 3

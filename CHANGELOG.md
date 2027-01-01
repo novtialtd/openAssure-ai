@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New: the documentation is online at [openassure-ai.readthedocs.io](https://openassure-ai.readthedocs.io).
 - Changed: the Google Colab notebooks use real public data. There are five: **Start here**, **Explain a credit decision**, **Check a whole model**, **Explain a text** and **Methods and plots**. They replace the three with made-up data.
 
 ## 2.0.0rc22

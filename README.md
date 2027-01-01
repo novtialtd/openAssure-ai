@@ -31,7 +31,7 @@ case.check_claim()               # Can you give this reason, and stand behind it
 case.report("report.html")       # A page that needs no code to read
 ```
 
-`limit` is the chance at which the decision changes. The [Quick Start](https://github.com/novtialtd/openAssure-ai/blob/main/docs/quick_start.md) has a full example you can copy.
+`limit` is the chance at which the decision changes. The [Quick Start](https://openassure-ai.readthedocs.io/en/latest/quick_start.html) has a full example you can copy.
 
 ## What you can ask
 
@@ -60,14 +60,16 @@ These notebooks use real public data and run on Google Colab. You need a Google 
 
 ## Documentation
 
+Read it at [openassure-ai.readthedocs.io](https://openassure-ai.readthedocs.io).
+
 | Page | What it covers |
 |---|---|
-| [Installation Guide](https://github.com/novtialtd/openAssure-ai/blob/main/docs/installation.md) | Extras for PyTorch, Studio and more |
-| [Methods](https://github.com/novtialtd/openAssure-ai/blob/main/docs/methods.md) and [Plots](https://github.com/novtialtd/openAssure-ai/blob/main/docs/plots.md) | Each one, and how to choose it |
-| [Check a Reason](https://github.com/novtialtd/openAssure-ai/blob/main/docs/check_a_reason.md) | The four answers, and what our tests found |
-| [Supported Models](https://github.com/novtialtd/openAssure-ai/blob/main/docs/supported_models.md) | scikit-learn, XGBoost, LightGBM, PyTorch, Hugging Face, regression, forecasts, images and graphs |
-| [Reports and Studio](https://github.com/novtialtd/openAssure-ai/blob/main/docs/reports_and_studio.md) | Share a result, or work without code |
-| [Advanced Topics](https://github.com/novtialtd/openAssure-ai/blob/main/docs/advanced.md) | Alternatives within your rules, measurements, audits and changes over time |
+| [Installation Guide](https://openassure-ai.readthedocs.io/en/latest/installation.html) | Extras for PyTorch, Studio and more |
+| [Methods](https://openassure-ai.readthedocs.io/en/latest/methods.html) and [Plots](https://openassure-ai.readthedocs.io/en/latest/plots.html) | Each one, and how to choose it |
+| [Check a Reason](https://openassure-ai.readthedocs.io/en/latest/check_a_reason.html) | The four answers, and what our tests found |
+| [Supported Models](https://openassure-ai.readthedocs.io/en/latest/supported_models.html) | scikit-learn, XGBoost, LightGBM, PyTorch, Hugging Face, regression, forecasts, images and graphs |
+| [Reports and Studio](https://openassure-ai.readthedocs.io/en/latest/reports_and_studio.html) | Share a result, or work without code |
+| [Advanced Topics](https://openassure-ai.readthedocs.io/en/latest/advanced.html) | Alternatives within your rules, measurements, audits and changes over time |
 
 ## What it does not do
 
