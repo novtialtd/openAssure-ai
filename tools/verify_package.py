@@ -1,4 +1,4 @@
-"""Smoke test of the installed package. Run it outside the source folder: python verify_package.py 2.0.0"""
+"""Smoke test of the installed package. Run it outside the source folder: python verify_package.py 2.0.1"""
 
 from importlib import metadata
 from pathlib import Path

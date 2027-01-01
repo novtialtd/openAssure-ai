@@ -1,18 +1,18 @@
 # Validation
 
-Results for `openassureai` 2.0.0, measured on 1 January 2027.
+Results for `openassureai` 2.0.1, measured on 1 January 2027.
 
 ## On GitHub Actions
 
 | Check | Result |
 | --- | --- |
-| Ubuntu, Python 3.11, 3.12, 3.13 and 3.14, the `all` packages | 483 passed on each |
-| Windows, Python 3.12 and 3.14, the `all` packages | 483 passed on each |
+| Ubuntu, Python 3.11, 3.12, 3.13 and 3.14, the `all` packages | 486 passed on each |
+| Windows, Python 3.12 and 3.14, the `all` packages | 486 passed on each |
 | macOS, Python 3.12 and 3.14, the `all` packages | 482 passed on each, on 2.0.0rc23 |
-| Ubuntu, Python 3.12, required packages only | 386 passed, 37 skipped |
-| Google Colab's versions, Python 3.13 | All 5 notebooks ran on real public data; 411 tests passed, 14 skipped |
+| Ubuntu, Python 3.12, required packages only | 389 passed, 37 skipped |
+| Google Colab's versions, Python 3.13 | All 5 notebooks ran on real public data; 414 tests passed, 14 skipped |
 | Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
-| Ubuntu, Python 3.12, Captum 0.9.0 | 11 passed |
+| Ubuntu, Python 3.12, Captum 0.9.0 | 12 passed |
 | Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
 | Studio in Chromium at 1440, 820 and 390 px: the list, one decision, the report and the other tools | Passed |
 | Known vulnerabilities in installed packages | None found in the `all` packages. LightGBM (CVE-2026-92786) and Pillow (CVE-2026-137940), which Captum installs, have problems with no fix released. Each is installed only in its own job |
@@ -56,7 +56,7 @@ with care” answers named both (needed: 90%).
 
 ## On Windows 11 x64, Python 3.12.10
 
-These were run on 2.0.0rc23. The only later change to the library shows a saved page in a notebook.
+These were run on 2.0.0rc23. Later changes were tested in full on GitHub.
 
 | Check | Result |
 | --- | --- |

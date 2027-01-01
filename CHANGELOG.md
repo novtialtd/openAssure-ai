@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 2.0.1
 
 - Fixed: `check_claim` could say “Say it” for one reason when the decision needed two details together. It now says “Say it with care” and names both. `view.together` has the numbers.
 - Fixed: with Captum installed, `shaky_reasons` and `check_claim` stopped with an error for a PyTorch network when a column held whole numbers.

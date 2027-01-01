@@ -14,7 +14,7 @@ same files that were checked to [PyPI](https://pypi.org/project/openassureai/).
 
 1. Update the version in `pyproject.toml`, `VALIDATION.md` and `CHANGELOG.md`.
 2. Merge to `main` and wait for the checks to pass.
-3. Push the tag: `git tag v2.0.0 && git push origin v2.0.0`.
+3. Push the tag: `git tag v2.0.1 && git push origin v2.0.1`.
 4. Approve the `pypi` deployment on the workflow's page on GitHub.
 
 PyPI never accepts the same version twice, even after it is deleted. To withdraw a bad release,
