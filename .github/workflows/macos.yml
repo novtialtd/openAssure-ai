@@ -1,0 +1,21 @@
+# Kept apart from the release checks, because GitHub often has no Mac free.
+name: macOS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install '.[all,dev,integrations]'
+      - run: python -m pytest -q -W error --require-full --verify-inventory
+      - run: python -W error examples/lending.py

@@ -15,7 +15,7 @@ To check that it worked, run this in Python:
 import openassureai
 ```
 
-This documentation is for version {{ version }}. While that is a release candidate, `pip install --upgrade openassureai` may keep an older version you have. Add `--pre` to get the newest one.
+This documentation is for version {{ version }}.
 
 ## Extras
 
@@ -42,4 +42,4 @@ Run this in the first cell:
 
 ## Tested systems
 
-Python 3.11, 3.12 and 3.13 on Linux, and Python 3.12 on Windows. macOS and Python 3.14 have not been tested.
+Python 3.11 to 3.14 on Linux, and 3.12 and 3.14 on Windows and macOS.
