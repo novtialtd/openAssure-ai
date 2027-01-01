@@ -322,7 +322,7 @@ def test_a_claim_that_holds_can_be_said():
         assert view.without[f] == pytest.approx(case.chance - w * (case.row[f][0] - case.used[f].mean()), abs=1e-9)
     html = view._repr_html_()
     assert "“Declined mainly because of Income.”" in html and "You can give Income as the main reason" in html
-    assert "has not been tested yet" in html and "<script" not in html and len(view.data) == 7
+    assert "“Say it” can be wrong" in html and "<script" not in html and len(view.data) == 7
 
 
 def test_a_wrong_claim_is_not_backed():

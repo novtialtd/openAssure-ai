@@ -541,8 +541,8 @@ def claim(case, reason, results, mains, without, shared=dict):
                          " It did not help this decision." if lost[reason] <= 0 else f" {case.labels[rival]} mattered more.")
             rows += _check("Does it really drive the score?", checks["drives_score"], f"<div class='aw'>{bars}</div>", text)
             if partner is not None:
-                rows += _check("Does it count on its own?", False, "<div class='aw'>" + bar(f"Without {name}", without[reason], "mute") +
-                               bar(f"Without {also}", without[partner], "mute") + bar("Without both", parts[partner][1], "up" if side > 0 else "dn") + "</div>",
+                rows += _check("Does it count on its own?", False, "<div class='aw'>" +
+                               ("" if partner == rival else bar(f"Without {also}", without[partner], "mute")) + bar("Without both", parts[partner][1], "up" if side > 0 else "dn") + "</div>",
                                f"{100 * min(parts[partner][0], 1):.0f}% of the effect of {name} was there only because of {also}.")
         headings = ["Try", "Chance", "First reason"]
         if reason is not None:
@@ -553,8 +553,7 @@ def claim(case, reason, results, mains, without, shared=dict):
             for t, c, s, r in zip(_TRIES, chances, same, results)])
         return (f"{rows}<details><summary>See all {tries} tries</summary>{table}"
                 f"<p class='note'>Reasons: {NAMES[case.method]}, compared with {len(case.used):,} past cases. Numbers were changed at random by about 5%.</p></details>{command}"
-                "<p class='note'>A verdict describes the model, not whether the decision is fair or correct. "
-                "How often “Say it” is right has not been tested yet.</p>")
+                "<p class='note'>A verdict describes the model, not whether the decision is fair or correct. “Say it” can be wrong.</p>")
 
     def body(code):
         given = "" if reason == mains[0] else repr(reason)

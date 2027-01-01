@@ -7,15 +7,17 @@ A method always gives a main reason, even when that reason would change if you a
 1. **Does the reason come first, on its own, every time?** It asks 7 times: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases.
 2. **Does the score move most when that detail is taken away?** The detail's value is swapped for the one in each of up to 200 past cases, and the scores are averaged.
 
+3. **Does it count on its own?** Both that detail and each other one are taken away together. If 40% or more of the reason's effect was there only because of one other detail, the two are named together.
+
 It needs the `limit`, because a reason only makes sense for a decision.
 
 ## The four answers
 
 | Answer | In code | When |
 |---|---|---|
-| Say it | `say` | Both are true, with no ties. |
-| Say it with care | `care` | Only one is true. Give another reason as well. |
-| Do not say it | `do_not_say` | Neither is true, or the details taken together pushed the other way. |
+| Say it | `say` | All three are true, with no ties. |
+| Say it with care | `care` | Only one of the first two is true, or the reason does not count on its own. Give another reason as well. |
+| Do not say it | `do_not_say` | Neither of the first two is true, or the details taken together pushed the other way. |
 | Too close to call | `too_close` | The decision itself changed in at least one try. |
 
 ### Say it
@@ -82,20 +84,27 @@ If two details matter equally, neither is the main reason. The page then names t
 
 ### How often “Say it” is right
 
-We set the pass marks before we ran this test. It used real credit card and phone customers that the models had not learned from.
+We set the pass marks before each test. The tests used real credit card and phone customers, text messages and reviews that the models had not learned from.
 
-| Test | Cases | “Say it” given | “Say it” was right | Top SHAP reason, with no check |
-|---|---|---|---|---|
-| The true main reason is known | 641 | 409 (64%) | **97.3%** | 94.7% |
-| Ordinary boosted models, compared with a calculation on 10 times as many past cases | 224 | 171 (76%) | **99.4%** | 95.5% |
+| Test | “Say it” given | “Say it” was right | Top reason, with no check |
+|---|---|---|---|
+| Tables, the true main reason is known | 378 of 579 | **96.8%** | 93.6% |
+| Tables, ordinary boosted models | 149 of 200 | **100%** | 94.5% |
+| PyTorch networks, the true main reason is known | 154 of 196 | **96.1%** | 95.4% |
+| PyTorch networks, ordinary | 142 of 199 | **97.9%** | 95.0% |
+| Texts, the true main word is known | 313 of 480 | **100%** | 92.5% |
 
-- In the first test, the real rate is likely to be between 95.2% and 98.5%. In the second, between 96.8% and 99.9%.
-- All 12 mistakes were on customers below the limit, who were not flagged. All 267 “Say it” answers for flagged customers were right.
-- In the first test, each model added up separate effects, so that the true main reason could be worked out. The second test shows that the reason stays the same with far more data. It does not prove that the reason is true.
+- **Two marks were missed, by a little.** The first test included six models, and on one of them “Say it” was right 88.2% of the time, where we wanted 90%. For networks with a known reason, the lowest likely rate was 91.8%, where we wanted 92%.
+- **Every mistake was on a customer below the limit**, who was not flagged. All 324 “Say it” answers for flagged customers were right. Below the limit, 478 of 499 were.
+- For ordinary models there is no exact truth. They were compared with a calculation on 10 times as many past cases, which shows that the reason stays the same. It does not prove that the reason is true.
+- The networks were explained with SHAP. With Integrated Gradients, “Say it” was right 96.4% and 100% of the time.
+- Text has no “Say it”. We measured how often a **Steady** main word was the true one, with word-count models and texts of 5 to 20 words. Language models were not part of this test.
 
-To repeat it, run `tools/measure_say_it.py`.
+An earlier test on other customers gave similar results for tables: 97.3% and 99.4%. To repeat them, run `tools/measure_say_it.py`.
 
-**A known limit: two details that only count together.** We also built models that flag a customer only when two details are both bad. In 88 of 120 such cases, the answer was “Say it” for one of the two. The other 32 were “Too close to call”. If your model may work this way, look at the [Map](plots.md#map) of both details before you give one reason.
+### Two details that only count together
+
+Some models flag a customer only when two details are both bad. Then neither is the reason on its own. We built six such models. In 165 cases the answer was “Say it with care” and named both. In the other 82 it was “Too close to call”. It was never “Say it”.
 
 ## What it cannot tell you
 

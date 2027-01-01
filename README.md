@@ -72,8 +72,7 @@ Read it at [openassure-ai.readthedocs.io](https://openassure-ai.readthedocs.io).
 ## What it does not do
 
 - It describes how the model behaves. It does not prove what causes something in the real world, that a decision is fair, or that it is legal.
-- “Say it” is not always right. On real customers and models whose true main reason was known, it was right 97% of the time. [See the results](https://openassure-ai.readthedocs.io/en/latest/check_a_reason.html#what-our-tests-found).
-- It can name one main reason when a decision needed two details together.
+- “Say it” is not always right. In our tests on real customers it was right 96% to 100% of the time, depending on the kind of model. [See the results](https://openassure-ai.readthedocs.io/en/latest/check_a_reason.html#what-our-tests-found).
 - It does not explain chat models such as ChatGPT or Claude.
 - CatBoost has not been tested.
 - LightGBM up to 4.7.0 has a security problem with no fix yet ([CVE-2026-92786](https://nvd.nist.gov/vuln/detail/CVE-2026-92786)). Only load LightGBM model files you trust. OpenAssure does not install LightGBM.
