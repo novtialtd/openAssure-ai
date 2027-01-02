@@ -1,10 +1,12 @@
 # Validation
 
-## Checks on this revision
+## Checks for 2.0.2
+
+The checks below cover the [implementation merged for 2.0.2](https://github.com/novtialtd/openAssure-ai/commit/c320ad9507bba1049991ad055e1b08378903c0bd). The [Release workflow](https://github.com/novtialtd/openAssure-ai/actions/workflows/release.yml) repeats the CI checks on the tagged package before publishing to PyPI.
 
 The local run used Windows 11 x64 and Python 3.12.10. The release inventory passed all 497 tests with warnings treated as errors. The separate Captum and LightGBM suites passed 12 and 5 tests respectively. The total is 514.
 
-The [GitHub test matrix](https://github.com/novtialtd/openAssure-ai/actions/runs/53304369349) passed on Python 3.11–3.14 on Linux and 3.12 and 3.14 on Windows. The [macOS jobs](https://github.com/novtialtd/openAssure-ai/actions/runs/53304389993) passed on Python 3.12 and 3.14. The required-packages job passed 400 tests and skipped 37 optional tests. The Colab dependency job passed 425, skipped 14 and ran all five notebooks. It used Colab's package versions on GitHub. The built wheel passed a fresh-install check outside the repository.
+The [GitHub test matrix](https://github.com/novtialtd/openAssure-ai/actions/runs/53308265029) passed on Python 3.11–3.14 on Linux and 3.12 and 3.14 on Windows. The [macOS jobs](https://github.com/novtialtd/openAssure-ai/actions/runs/53308265031) passed on Python 3.12 and 3.14. The required-packages job passed 400 tests and skipped 37 optional tests. The Colab dependency job passed 425, skipped 14 and ran all five notebooks. It used Colab's package versions on GitHub. The built wheel passed a fresh-install check outside the repository.
 
 The documentation built with warnings treated as errors. It now checks the expected verdict for each worked example. The Studio browser checks passed in headless Edge at 1440, 820 and 390 pixels, including the decisions list, saved report, words, missing values and large models. The tutorial report also fit 900 and 390 pixels.
 
@@ -28,7 +30,7 @@ Known-answer models add feature effects on the log-odds scale. Ordinary boosted 
 
 ### Full run on 2 January 2027
 
-The [eight-part run](https://github.com/novtialtd/openAssure-ai/actions/runs/53304369386/job/165082354442) used the [original setting of 120 cases per side](https://github.com/novtialtd/openAssure-ai/blob/a01328a720e8b6acf4affedc0d489f4aef53968f/tools/measure.sh). It ran on Ubuntu with Python 3.12.16, NumPy 2.6.0, pandas 3.1.2, scikit-learn 1.10.0, SHAP 0.55.0, PyTorch 2.16.0+cpu and Captum 0.9.0. Every prespecified target passed on this run.
+The [eight-part run](https://github.com/novtialtd/openAssure-ai/actions/runs/53306453482/job/165088939183) used the [original setting of 120 cases per side](https://github.com/novtialtd/openAssure-ai/blob/a01328a720e8b6acf4affedc0d489f4aef53968f/tools/measure.sh). It ran on Ubuntu with Python 3.12.16, NumPy 2.6.0, pandas 3.1.2, scikit-learn 1.10.0, SHAP 0.55.0, PyTorch 2.16.0+cpu and Captum 0.9.0. Every prespecified target passed on this run.
 
 | Model and check | Verdicts / evaluated | Matched / verdicts | Matched | 95% interval | Weakest model | Unchecked |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
