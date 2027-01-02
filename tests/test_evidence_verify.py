@@ -1,4 +1,4 @@
-"""Evidence signed by the commercial package verifies with only the open package."""
+"""Verify existing signed evidence with the local verifier."""
 import json
 from pathlib import Path
 

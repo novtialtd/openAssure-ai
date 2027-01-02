@@ -111,8 +111,8 @@ for those dependencies and the command to run all notebooks.
 
 ## Check a code change
 
-Add a regression test for each change in behaviour. Keep the library independent of
-`openassureai_enterprise`. To reproduce the full test job, use a fresh environment.
+Add a regression test for each change in behaviour. Keep the library usable with its
+declared dependencies alone. To reproduce the full test job, use a fresh environment.
 On Linux or Windows you can install the CPU build of PyTorch first with
 `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`.
 

@@ -92,12 +92,8 @@ For suspected vulnerabilities, follow the [private reporting instructions](https
 
 ## About
 
-OpenAssure AI is maintained by NOVTIA LTD. The Python library and local, single-user Studio are open source.
-You can use both on your own computer without an OpenAssure account.
+OpenAssure AI and Studio are open source under the MIT licence. Both run locally and require no commercial subscription or account.
 
-OpenAssure Enterprise is a separate commercial package for teams. It has not yet been released.
-The open-source library and Studio work independently of it.
-
-OpenAssure AI was previously developed as OpenXAI Kit and draws on ideas from FraudSenseXAI. It is not related to the OpenXAI research project.
+NOVTIA LTD maintains OpenAssure AI. The project was previously developed as OpenXAI Kit and draws on ideas from FraudSenseXAI. It is not related to the OpenXAI research project.
 
 Copyright NOVTIA LTD. [MIT licence](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE), with a bundled part of LIME under [BSD-2-Clause](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE-LIME.txt).

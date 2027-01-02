@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.3
+
+- The guides and five notebooks now show how to use OpenAssure AI and Studio locally. The Studio guide includes a terminal demo and a script for the Quick Start applicants.
+- The [contributor guide](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md) covers the first test, notebook checks and pull request review. The [roadmap](https://github.com/novtialtd/openAssure-ai/blob/main/ROADMAP.md) links to starter issues.
+- The installed-package check uses HTTPX directly for Studio and treats warnings as errors. The public API, explanation methods and runtime dependencies are unchanged.
+
 ## 2.0.2
 
 - Decision reports now carry the claim verdict, including any second detail needed to explain the decision. Reports skip unavailable views by default.
@@ -104,7 +110,7 @@ The first full release. You no longer need `--pre` to install it.
 ## 2.0.0rc15
 
 - Renamed from OpenXAI Kit to OpenAssure AI. Import `openassureai` instead of `openxai_kit`.
-- Split the project. The enterprise service moved to the separate `openassureai-enterprise` package.
+- Separated the library from the service code.
 - Added a free, single-user Studio: `openassureai.studio`.
 - Moved `TabularBinding` to `openassureai.binding` and evidence checking to `openassureai.evidence`.
 - Evidence schema names changed. Evidence signed before the rename must be issued again.

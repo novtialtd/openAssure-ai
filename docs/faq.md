@@ -42,4 +42,6 @@ No. Everything runs on your computer. A report contains the case's values, so tr
 
 ## Is it free?
 
-Yes. The library and Studio are open source under the [MIT licence](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE). A bundled part of LIME is under [BSD-2-Clause](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE-LIME.txt).
+Yes. OpenAssure AI and Studio are open source under the [MIT licence](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE). Both run locally and require no commercial subscription or account.
+
+A bundled part of LIME is under [BSD-2-Clause](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE-LIME.txt).

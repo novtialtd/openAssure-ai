@@ -1,8 +1,7 @@
 # Check signed evidence
 
-If you have a signed record of a model release, you can check it with the open-source
-`evidence` extra. OpenAssure Enterprise, the separate package for signing these records,
-has not yet been released. No enterprise licence is needed to check a record.
+Use the `evidence` extra to verify an existing signed record of a model release
+on your own computer. You need the record and the issuer's public key.
 
 Install the extra with `python -m pip install "openassureai[evidence]"`. Get the public key
 from the issuer through a trusted channel, never from the evidence file itself.

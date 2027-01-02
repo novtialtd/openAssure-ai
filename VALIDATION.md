@@ -1,5 +1,11 @@
 # Validation
 
+## Checks for 2.0.3
+
+The [release workflow](https://github.com/novtialtd/openAssure-ai/actions/workflows/release.yml) builds the source distribution and wheel, installs the wheel in a fresh environment and exercises Studio with warnings treated as errors. The [macOS workflow](https://github.com/novtialtd/openAssure-ai/actions/workflows/macos.yml) runs separately on `main`.
+
+The explanation algorithms and benchmark protocol are unchanged from 2.0.2. The measurement tables below describe the original runs and their limitations. They are not a new sample for 2.0.3.
+
 ## Checks for 2.0.2
 
 The checks below cover the [implementation merged for 2.0.2](https://github.com/novtialtd/openAssure-ai/commit/c320ad9507bba1049991ad055e1b08378903c0bd). The [Release workflow](https://github.com/novtialtd/openAssure-ai/actions/workflows/release.yml) repeats the CI checks on the tagged package before publishing to PyPI.

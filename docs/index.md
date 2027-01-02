@@ -1,6 +1,6 @@
 # Welcome to OpenAssure AI’s documentation
 
-**OpenAssure AI** is an open-source Python library that shows why a model made a decision, and whether you can stand behind that reason. With it you can:
+**OpenAssure AI** is a Python library that shows why a model made a decision and whether you can stand behind that reason. With it you can:
 
 - See what moved a score, with SHAP, Exact Shapley, LIME or Integrated Gradients.
 - Check whether the main reason stays the same when you ask again.
@@ -10,6 +10,8 @@
 - Share the result as a page that needs no code to read.
 
 It describes how the model behaves. It does not prove what causes something in the real world, that a decision is fair, or that it is legal.
+
+OpenAssure AI and Studio are open source under the MIT licence. Both run locally and require no commercial subscription or account.
 
 Start with the [installation guide](installation.md) and the [Quick Start](quick_start.md).
 These pages cover OpenAssure AI {{ version }}. See the [changelog](https://github.com/novtialtd/openAssure-ai/blob/main/CHANGELOG.md) for what's changed.

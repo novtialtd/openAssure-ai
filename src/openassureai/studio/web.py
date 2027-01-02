@@ -1,4 +1,4 @@
-"""Bounded HTTP layer and request models shared by Studio and the enterprise service."""
+"""HTTP request limits and request models for Studio."""
 from __future__ import annotations
 
 import json

@@ -17,12 +17,13 @@ import openassureai
 
 The [Quick Start](quick_start.md) shows how to explain a decision and save a report.
 
-## Upgrade to 2.0.2
+## Upgrade to 2.0.3
 
-Version 2.0.2 includes the [fixes for reports, stability checks and multiclass classifiers](https://github.com/novtialtd/openAssure-ai/blob/main/CHANGELOG.md#202). To install that exact version with SHAP, run the following command.
+Version 2.0.3 updates the [guides, notebooks and package checks](https://github.com/novtialtd/openAssure-ai/blob/main/CHANGELOG.md#203).
+It keeps the same public API as 2.0.2. To install 2.0.3 with SHAP, run the following command.
 
 ```bash
-python -m pip install --upgrade "openassureai[shap]==2.0.2"
+python -m pip install --upgrade "openassureai[shap]==2.0.3"
 ```
 
 Restart any running notebook kernel to use the new version.

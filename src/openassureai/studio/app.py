@@ -1,7 +1,6 @@
 """Local, single-user Studio over models registered in trusted Python code.
 
-One user and no sign-in: Studio opens from a private link. Accounts, tenants, reviews, approvals and signed
-evidence belong to the commercial package. Bind to loopback only.
+Studio opens from a private link without a sign-in. Bind to loopback only.
 """
 from __future__ import annotations
 
