@@ -372,6 +372,7 @@ def summary(files):
         print(marks)
         fine &= all(marks.values())
     print("\nALL PASS MARKS MET" if fine else "\nNOT ALL PASS MARKS MET")
+    return fine
 
 
 if __name__ == "__main__":
@@ -383,10 +384,15 @@ if __name__ == "__main__":
     p.add_argument("--tests", default="123", help="Test numbers from the plan, e.g. 123456 or 45")
     p.add_argument("--out", type=Path, help="CSV output path")
     p.add_argument("--summary", nargs="+", help="Combine all parts of one run")
+    p.add_argument("--require-pass", action="store_true", help="Fail the summary if any statistical target is missed")
     a = p.parse_args()
     if a.summary:
-        summary(a.summary)
+        passed = summary(a.summary)
+        if a.require_pass and not passed:
+            raise SystemExit(1)
     else:
+        if a.require_pass:
+            p.error("--require-pass applies to --summary")
         if not a.data or not a.out:
             p.error("provide --data and --out to run a measurement")
         if a.cases < 1 or not a.tests or set(a.tests) - set("123456"):

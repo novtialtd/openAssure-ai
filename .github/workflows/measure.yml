@@ -60,5 +60,8 @@ jobs:
           pattern: measurements-*
           merge-multiple: true
           path: out
-      - run: python tools/measure_say_it.py --summary out/shap-*.csv
-      - run: python tools/measure_say_it.py --summary out/ig-*.csv
+      - name: Check the table, text and SHAP targets
+        run: python tools/measure_say_it.py --require-pass --summary out/shap-*.csv
+      - name: Check the Integrated Gradients targets
+        if: ${{ !cancelled() }}
+        run: python tools/measure_say_it.py --require-pass --summary out/ig-*.csv

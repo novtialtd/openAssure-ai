@@ -86,19 +86,33 @@ If two details matter equally, neither is the main reason. The page then names t
 
 ### How often “Say it” is right
 
-The tests use credit card and phone customers held out from training. For models that add up the effects of individual details, we know which detail contributed most. For ordinary boosted models and neural networks, the test measures agreement with a larger calculation.
+The benchmark used credit card and phone customers held out from training. “Say it” is given only in some cases. For example, the first row shows that the check endorsed a single reason in 922 of 1,156 cases. Of those 922 reasons, 898 matched the known answer.
 
-The usual explanation uses 200 past cases. The reference now uses all 2,000 past cases in ten batches. The earlier benchmark passed in 2,000 but the explainer sampled only 200. Its agreement percentages cannot establish agreement with a tenfold reference.
+| Model and method | “Say it” given | Matched | Rate |
+|---|---:|---:|---:|
+| Tables, known reason | 922 of 1,156 | 898 of 922 | 97.4% |
+| Networks, known reason, SHAP | 321 of 394 | 311 of 321 | 96.9% |
+| Networks, known reason, Integrated Gradients | 319 of 394 | 306 of 319 | 95.9% |
 
-See the [validation record](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md) for the test plan, results and limitations.
+For ordinary models the true reason is unknown. Here the test asks whether a larger calculation gives the same answer.
+
+| Model and method | “Say it” given | Agreed with reference | Rate |
+|---|---:|---:|---:|
+| Boosted tables | 295 of 399 | 295 of 295 | 100% |
+| Networks, SHAP | 270 of 398 | 269 of 270 | 99.6% |
+| Networks, Integrated Gradients | 257 of 398 | 254 of 257 | 98.8% |
+
+The usual explanation uses 200 past cases. The reference now includes all 2,000 past cases in ten batches. The earlier benchmark supplied 2,000 rows but the explainer used only 200. The table above replaces those earlier agreement figures.
+
+The full run met the planned targets. For networks with known reasons, the Integrated Gradients result had a 95% interval of 93.2% to 97.6%. A smaller local run had the same rounded match rate but a lower bound of 91.8%, below the 92% target. The [validation record](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md) gives the sample sizes, intervals, unchecked rates and commands for both runs.
 
 ### Text classifiers
 
-The text check asks whether the same word stays in first place. Its outcome is **Steady** or **Shaky**. The benchmark uses word-count models and texts of 5 to 20 words. It does not measure the full decision check or language models.
+The text API checks whether the leading word is **Steady**. The word stayed in first place in 638 of 960 evaluations and matched the known leading word in 637 of those 638 (99.8%). This test used word-count models and English texts of 5 to 20 words. Language models and the tabular “Say it” verdict are outside this test.
 
 ### Two details that only count together
 
-Some models flag a customer only when two details are both bad. In that case, the test checks how often “Say it” names a detail alone and whether “Say it with care” names both.
+Six models flagged a customer only when two details were both bad. Across 494 cases, the answer was “Say it with care” in 450 and “Too close to call” in 44. Every “Say it with care” answer named both details. None gave “Say it” for one alone.
 
 ## What it cannot tell you
 

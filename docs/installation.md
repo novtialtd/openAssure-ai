@@ -15,7 +15,11 @@ To check that it worked, run this in Python:
 import openassureai
 ```
 
-This documentation is for version {{ version }}.
+The latest documentation follows the repository's `main` branch. PyPI release 2.0.1 predates the report, stability and classifier fixes described in the [changelog](https://github.com/novtialtd/openAssure-ai/blob/main/CHANGELOG.md). To try the current source, use Git and a fresh Python environment.
+
+```bash
+python -m pip install "openassureai[shap] @ git+https://github.com/novtialtd/openAssure-ai.git@main"
+```
 
 ## Extras
 
@@ -42,6 +46,6 @@ Run this in the first cell:
 
 ## Tested systems
 
-The 2.0.1 release ran on Python 3.11 to 3.14 on Linux and 3.12 and 3.14 on Windows.
-The macOS job ran Python 3.12. The last recorded macOS run with Python 3.14 was on 2.0.0rc23.
+The full test suite runs on Python 3.11 to 3.14 on Linux and 3.12 and 3.14 on Windows and macOS.
+The macOS Python 3.14 check was restored after 2.0.1. Its earlier result came from 2.0.0rc23.
 See the [validation record](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md) for the latest checks.
