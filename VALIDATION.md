@@ -1,89 +1,96 @@
 # Validation
 
-Results for `openassureai` 2.0.1, measured on 1 January 2027.
+## Checks on this revision
 
-## On GitHub Actions
+The local run used Windows 11 x64 and Python 3.12.10. The release inventory passed all 497 tests with warnings treated as errors. The separate Captum and LightGBM suites passed 12 and 5 tests respectively. The total is 514.
 
-| Check | Result |
-| --- | --- |
-| Ubuntu, Python 3.11, 3.12, 3.13 and 3.14, the `all` packages | 486 passed on each |
-| Windows, Python 3.12 and 3.14, the `all` packages | 486 passed on each |
-| macOS, Python 3.12 and 3.14, the `all` packages | 482 passed on each, on 2.0.0rc23 |
-| Ubuntu, Python 3.12, required packages only | 389 passed, 37 skipped |
-| Google Colab's versions, Python 3.13 | All 5 notebooks ran on real public data; 414 tests passed, 14 skipped |
-| Ubuntu, Python 3.12, LightGBM 4.7.0 | 5 passed |
-| Ubuntu, Python 3.12, Captum 0.9.0 | 12 passed |
-| Trained Hugging Face sentiment model, Transformers 5.27.1 | The expected word ranked first in all 4 sentences |
-| Studio in Chromium at 1440, 820 and 390 px: the list, one decision, the report and the other tools | Passed |
-| Known vulnerabilities in installed packages | None found in the `all` packages. LightGBM (CVE-2026-92786) and Pillow (CVE-2026-137940), which Captum installs, have problems with no fix released. Each is installed only in its own job |
-| Lint and security scan on `src` | Clean |
-| Built package installed on its own in a fresh environment | Passed |
+The [GitHub test matrix](https://github.com/novtialtd/openAssure-ai/actions/runs/53304369349) passed on Python 3.11–3.14 on Linux and 3.12 and 3.14 on Windows. The [macOS jobs](https://github.com/novtialtd/openAssure-ai/actions/runs/53304389993) passed on Python 3.12 and 3.14. The required-packages job passed 400 tests and skipped 37 optional tests. The Colab dependency job passed 425, skipped 14 and ran all five notebooks. It used Colab's package versions on GitHub. The built wheel passed a fresh-install check outside the repository.
 
-## How often “Say it” is right
+The documentation built with warnings treated as errors. It now checks the expected verdict for each worked example. The Studio browser checks passed in headless Edge at 1440, 820 and 390 pixels, including the decisions list, saved report, words, missing values and large models. The tutorial report also fit 900 and 390 pixels.
 
-Real credit card (UCI 350) and phone (UCI 563) customers that the models had not learned from. The plan and the
-pass marks were committed before the test was run. They are at the top of `tools/measure_say_it.py`.
+The PyTorch assurance benchmark produced 21 evidence sections. Its deliberately wrong rankings failed their example rules as expected. Individual deletion advantages were negative for one of the three Iris rows and for the synthetic regression and forecast examples.
 
-| Measure | Needed | True reason known | Boosted models, against 10 times the past cases |
-| --- | --- | --- | --- |
-| “Say it” was right | 95% | 97.3% (398 of 409) | 99.4% (170 of 171) |
-| Lowest end of the 95% interval | 92% | 95.2% | 96.8% |
-| Worst single model | 90% | 94.4% | 98.6% |
-| Top SHAP reason with no check | Below “Say it” | 94.7% | 95.5% |
-| “Say it” was given | 25% of cases | 64% of 641 | 76% of 224 |
+## Explanation benchmarks
 
-With models that flag only when two details are both bad, “Say it” named one of the two in 88 of 120 cases. This led
-to a third check in 2.0.1.
+### What changed
 
-### Second test, on 2.0.1
+The [2.0.1 measurement script](https://github.com/novtialtd/openAssure-ai/blob/43711a9e449b3c5cb6512aa1cf58726d12179d4e/tools/measure_say_it.py#L271-L278) passed 2,000 rows to an explainer capped at 200. We withdraw the earlier tenfold-reference interpretation for the boosted and ordinary network results. The known-answer tests calculate each feature's effect directly and use a different reference.
 
-Other customers, never used before, and texts. The 40% cut-off of the new check was chosen on the first test's
-customers and committed, with the marks, before this test was run.
+The benchmark now combines exact Shapley contributions from batches of at most 200 rows, weighted by each batch's actual size. This works because the contribution is a weighted sum of differences between mean scores. The script checks the total and records the two row counts in each relevant CSV record. The stability trials also changed. They now select the closest observed value to each numeric perturbation.
 
-| Kind | Right | 95% interval | Worst model | No check | Given | Marks |
-| --- | --- | --- | --- | --- | --- | --- |
-| Needed | 95% | above 92% | 90% | below “Say it” | 25% | |
-| Tables, reason known | 96.8% (366 of 378) | 94.5% to 98.2% | **88.2%** | 93.6% | 65% | Missed one |
-| Tables, boosted | 100% (149 of 149) | 97.5% to 100% | 100% | 94.5% | 74% | Met |
-| Networks, reason known, SHAP | 96.1% (148 of 154) | **91.8%** to 98.2% | 95.2% | 95.4% | 79% | Missed one |
-| Networks, reason known, Integrated Gradients | 96.4% (133 of 138) | **91.8%** to 98.4% | 95.6% | 92.9% | 70% | Missed one |
-| Networks, ordinary, SHAP | 97.9% (139 of 142) | 94.0% to 99.3% | 92.9% | 95.0% | 71% | Met |
-| Networks, ordinary, Integrated Gradients | 100% (131 of 131) | 97.2% to 100% | 100% | 95.0% | 66% | Met |
-| Texts, a steady main word | 100% (313 of 313) | 98.8% to 100% | 100% | 92.5% | 65% | Met |
+The development half was used to select the 40% shared-effect threshold. The rerun uses the second half again. This is a repeat on existing data. It cannot establish performance on a new population.
 
-Two details together, six new models: “Say it” for one alone in 0 of 247 cases (needed: at most 10%). All 165 “Say it
-with care” answers named both (needed: 90%).
+### How to read the results
 
-## On Windows 11 x64, Python 3.12.10
+The [plan](tools/measure_say_it.py) sets targets of 95% correct or agreeing verdicts, a 95% Wilson lower bound of at least 92%, at least 90% for the weakest model, better performance than always taking the leading reason and coverage of at least 25%. Coverage is the fraction of cases that received “Say it” or, for text, “Steady”. The unchecked rate uses all eligible cases. The intervals are descriptive because cases share fitted models and reference data.
 
-These were run on 2.0.0rc23. Later changes were tested in full on GitHub.
+Known-answer models add feature effects on the log-odds scale. Ordinary boosted models and networks are compared with exact Shapley on 2,000 past cases. That comparison measures agreement. Text uses the leading word from a word-count model, with short English inputs only.
 
-| Check | Result |
-| --- | --- |
-| Full suite, run in parts | 482 passed |
-| Captum tests | 11 passed |
-| Studio in Microsoft Edge: three widths, words and missing values, and large models | Passed |
+### Full run on 2 January 2027
 
-`tools/verify_huggingface.py`, which downloads a trained model, was run on GitHub only.
+The [eight-part run](https://github.com/novtialtd/openAssure-ai/actions/runs/53304369386/job/165082354442) used the [original setting of 120 cases per side](https://github.com/novtialtd/openAssure-ai/blob/a01328a720e8b6acf4affedc0d489f4aef53968f/tools/measure.sh). It ran on Ubuntu with Python 3.12.16, NumPy 2.6.0, pandas 3.1.2, scikit-learn 1.10.0, SHAP 0.55.0, PyTorch 2.16.0+cpu and Captum 0.9.0. Every prespecified target passed on this run.
 
-## Repeat the checks
+| Model and check | Verdicts / evaluated | Matched / verdicts | Matched | 95% interval | Weakest model | Unchecked |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tables, known reason | 922 / 1,156 | 898 / 922 | 97.4% | 96.2–98.2% | 93.5% | 93.7% |
+| Boosted, reference agreement | 295 / 399 | 295 / 295 | 100% | 98.7–100% | 100% | 97.5% |
+| Networks, known reason, SHAP | 321 / 394 | 311 / 321 | 96.9% | 94.4–98.3% | 96.8% | 94.2% |
+| Networks, reference agreement, SHAP | 270 / 398 | 269 / 270 | 99.6% | 97.9–99.9% | 98.7% | 96.2% |
+| Networks, known reason, Integrated Gradients | 319 / 394 | 306 / 319 | 95.9% | 93.2–97.6% | 92.9% | 92.1% |
+| Networks, reference agreement, Integrated Gradients | 257 / 398 | 254 / 257 | 98.8% | 96.6–99.6% | 98.4% | 93.2% |
+| Text, steady word | 638 / 960 | 637 / 638 | 99.8% | 99.1–100% | 98.3% | 92.9% |
+
+Every one of the 1,195 comparisons against exact Shapley used 200 explanation rows and 2,000 reference rows. The two network methods evaluated the same customers.
+
+Six more models required two details together. Across 494 flagged cases, zero received “Say it” for a single detail (target at most 10%). All 450 “Say it with care” verdicts named both details (target at least 90%). The remaining 44 cases received “Too close to call”.
+
+### Local cross-check
+
+Before the full run, we used the script's default of 60 cases per side per model on Windows. This overlapping sample is a check on reproducibility. Its results are kept separate from the eight-part run.
+
+| Model and check | Verdicts / evaluated | Matched / verdicts | Matched | 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| Tables, known reason | 488 / 616 | 475 / 488 | 97.3% | 95.5–98.4% |
+| Boosted, reference agreement | 157 / 219 | 157 / 157 | 100% | 97.6–100% |
+| Networks, known reason, SHAP | 174 / 214 | 168 / 174 | 96.6% | 92.7–98.4% |
+| Networks, reference agreement, SHAP | 142 / 218 | 142 / 142 | 100% | 97.4–100% |
+| Networks, known reason, Integrated Gradients | 171 / 214 | 164 / 171 | 95.9% | **91.8**–98.0% |
+| Networks, reference agreement, Integrated Gradients | 137 / 218 | 136 / 137 | 99.3% | 96.0–99.9% |
+| Text, steady word | 320 / 480 | 319 / 320 | 99.7% | 98.3–99.9% |
+
+The known-answer Integrated Gradients lower bound missed 92%. The other local targets passed. Of 280 two-detail cases, none received “Say it” and all 252 “Say it with care” verdicts named both details. All 655 comparisons that used an exact reference recorded 200 explanation rows and 2,000 reference rows.
+
+To repeat the local check, substitute `--cases 60` in both measurement commands below. We used NumPy 2.5.5, pandas 3.1.2, scikit-learn 1.10.0, SHAP 0.54.1, PyTorch 2.16.0+cpu and Captum 0.9.0.
+
+### Repeat the measurements
+
+The [Explanation benchmarks workflow](.github/workflows/measure.yml) runs the second half in eight parts and combines every part before reporting. Its summary uses `--require-pass` to fail the job if a target is missed. Use **Run workflow** on GitHub, or run the commands below from a clean Python 3.12 environment with the repository checked out. The data folder caches public UCI datasets 350, 563, 228 and 331.
 
 ```bash
 python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-python -m pip install ".[all,dev,integrations]"
+python -m pip install -e ".[shap]"
+python tools/measure_say_it.py --data verification-output/data --half second --cases 120 --tests 123456 --out verification-output/shap.csv
+python tools/measure_say_it.py --require-pass --summary verification-output/shap.csv
+python -m pip install -e ".[captum]"
+python tools/measure_say_it.py --data verification-output/data --half second --cases 120 --tests 45 --out verification-output/ig.csv
+python tools/measure_say_it.py --require-pass --summary verification-output/ig.csv
+```
+
+Run the SHAP measurements before adding Captum, which changes the default network method. The scripts use fixed seeds. Set `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and `OPENBLAS_NUM_THREADS` to 1 to match the workflow. Each arm requests up to the given number of cases per side and model. The two-detail models use flagged cases only. For text, each model gets up to twice the requested number.
+
+## Repeat the software checks
+
+Use a fresh environment for the release inventory. See [Contributing](CONTRIBUTING.md) for platform setup and the separate optional test jobs.
+
+```bash
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e ".[all,dev,integrations,docs]"
 python -m pytest -q -W error --require-full --verify-inventory
+python -W error examples/assurance_benchmark.py --torch
+python -m sphinx -W --keep-going -b html docs site
 python -m build
 ```
 
-On Windows, `py -3.12 tools/verify_windows.py` does this in a fresh environment.
-`tools/verify_studio.py` runs the browser check and needs Playwright. Set
-`STUDIO_CHROMIUM` to use an installed Chromium.
+## Historical release checks
 
-## Not yet checked
-
-- Python 3.15 and later have not been run.
-- The notebooks were run with Colab's versions, not on Colab itself.
-- `tools/verify_windows.py` has not been run for this version. Its steps were
-  run separately.
-- “Say it” was not measured for tables with many more details than 7, and a steady main word was not measured for
-  language models in the test above.
+The [2.0.1 test record](https://github.com/novtialtd/openAssure-ai/blob/43711a9e449b3c5cb6512aa1cf58726d12179d4e/VALIDATION.md) describes the earlier platform matrix, notebooks, dependencies and known limits. Its macOS Python 3.14 result came from 2.0.0rc23.

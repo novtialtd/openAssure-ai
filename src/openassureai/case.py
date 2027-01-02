@@ -14,7 +14,7 @@ from .shapley import MAX_EXACT_FEATURES, TooSlow, exact_shapley
 from .tables import MAX_BACKGROUND, align, category_columns, check_numbers, is_missing, pick_background
 
 METHODS = {"shap": "SHAP", "exact": "Exact Shapley", "lime": "LIME", "integrated_gradients": "Integrated Gradients"}
-VIEWS = ("why", "shaky_reasons", "second_opinion", "tipping_points")
+VIEWS = ("check_claim", "why", "shaky_reasons", "second_opinion", "tipping_points")
 _SECONDS_FOR_EXACT = 20
 
 
@@ -211,15 +211,23 @@ class Case:
         return self._main(self.explanation())
 
     def _ask_again(self, method):
-        """The explanation and six repeats: three with numbers changed about 5%, three with other past cases."""
+        """Try nearby observed values three times, then three other background samples."""
         if method not in self._repeats:
             results = [self.explanation(method)]
             # Assign the same random change to each named feature after a column reorder.
-            numbers = sorted((f for f in self.features if f not in self.words and not is_missing(self.row[f].iloc[0])), key=str)
+            # Include the input itself so an unusual value cannot be forced far
+            # away by a sparse background. Never invent fractional counts or terms.
+            choices = {}
+            for f in sorted(self.features, key=str):
+                value = self.row[f].iloc[0]
+                if f not in self.words and not is_missing(value):
+                    past = self.background[f].dropna().to_numpy()
+                    choices[f] = np.append(past, value)
             for k in range(3):
                 rng, row = np.random.default_rng(1000 + k), self.row.copy()
-                for f in numbers:
-                    row[f] = row[f].astype(float) * (1 + rng.normal(0, .05))
+                for f, values in choices.items():
+                    target = float(row[f].iloc[0]) * (1 + rng.normal(0, .05))
+                    row[f] = values[np.argmin(np.abs(values - target))]
                 results.append(self._explain(method, self.used, row))
             rng, size = np.random.default_rng(2000), len(self.used)
             others = np.setdiff1d(np.arange(len(self.background)), self.used.index)
@@ -278,6 +286,10 @@ class Case:
         method = method or self.method
         return views.shaky(self, method, *self._holds_up(method), plot)
 
+    def _second(self, first):
+        order = ("shap", "exact", "lime") if first == "integrated_gradients" else ("lime", "shap", "exact")
+        return next((m for m in order if m != first and self._why_not(m) is None), None)
+
     def second_opinion(self, first=None, second=None, plot=None):
         """Whether another method gives the same reasons.
 
@@ -291,13 +303,16 @@ class Case:
         """
         first = first or self.method
         if second is None:
-            order = ("shap", "exact", "lime") if first == "integrated_gradients" else ("lime", "shap", "exact")
-            second = next((m for m in order if m != first and self._why_not(m) is None), None)
+            second = self._second(first)
             if second is None:
                 raise ValueError("No second method suits this case")
         if first == second:
             raise ValueError("Choose two different methods")
         return views.second(self, first, self.explanation(first), second, self.explanation(second), plot)
+
+    def _tipping_features(self):
+        return [f for f in self.features if f not in self.words and not is_missing(self.row[f].iloc[0])
+                and self.background[f].nunique() > 1]
 
     def tipping_points(self, *details, plot=None):
         """Counterfactuals: which changes would flip the decision.
@@ -312,8 +327,7 @@ class Case:
         if self.limit is None:
             raise ValueError("Tipping Points needs the limit: explore(..., limit=0.30)")
         chosen = bool(details)
-        numbers = [f for f in self.features if f not in self.words and not is_missing(self.row[f].iloc[0])
-                   and self.background[f].nunique() > 1]
+        numbers = self._tipping_features()
         for f in details:
             if f not in self.features:
                 raise ValueError(f"Unknown detail {f!r}")
@@ -487,16 +501,25 @@ class Case:
     def report(self, path, views=None, *, title=None, change=()):
         """Write a page that needs no code to read.
 
+        With a limit, the opening always gives the verdict from :meth:`check_claim`.
+        Including ``"check_claim"`` in the views adds the evidence for that verdict.
+
         Args:
             path: Where to save the page.
-            views: Which views to include, such as ``["why", "shaky_reasons"]``. Without it, all of them.
+            views: Which views to include, such as ``["why", "shaky_reasons"]``. Defaults to all applicable views.
             title: The title of the page.
             change: The columns that can really change, for Tipping Points.
 
         Returns:
             The path of the page.
         """
-        wanted = [v for v in VIEWS if v != "tipping_points" or self.limit is not None] if views is None else list(views)
+        if views is None:
+            change = tuple(change)
+            fits = {"check_claim": self.limit is not None, "second_opinion": self._second(self.method) is not None,
+                    "tipping_points": bool(change) or (self.limit is not None and bool(self._tipping_features()))}
+            wanted = [v for v in VIEWS if fits.get(v, True)]
+        else:
+            wanted = list(views)
         if not wanted or not set(wanted) <= set(VIEWS) or len(set(wanted)) != len(wanted):
             raise ValueError(f"views must be chosen from {', '.join(VIEWS)}")
         from . import views as pages

@@ -43,8 +43,8 @@ first half only, then fixed. Everything below uses the second half, which nothin
     known. Text has no "Say it". A steady main word must be right at least 95% of the time, with the 95% interval
     above 92% and no model below 90%, more often than the top word with no check, and be given in at least 25% of texts.
 
-python tools/measure_say_it.py --data FOLDER [--cases 60] [--part 0/2] [--half first] [--tests 123456] --out results.csv
-python tools/measure_say_it.py --summary results-0.csv results-1.csv
+For the current run commands and the differences from the original studies, see VALIDATION.md.
+If you split a run with --part 0/2 and --part 1/2, pass both CSVs to --summary.
 """
 import argparse
 import io
@@ -202,7 +202,7 @@ def measure_texts(a, part, parts):
             split, known = model[0].build_analyzer(), model[0].vocabulary_
             line = model[1].coef_[0] if kind == "logistic" else model[1].feature_log_prob_[1] - model[1].feature_log_prob_[0]
 
-            def fits(text):
+            def fits(text, split=split):
                 words = [w for piece in text.split() for w in split(piece)]
                 # Hiding one of two equal words changes nothing, so a repeated word has no single true effect.
                 return 5 <= len(text.split()) <= 20 and len(set(words)) == len(words) and split(text) == words
@@ -213,7 +213,7 @@ def measure_texts(a, part, parts):
                 case = explore_text(model, text)
                 view, top = case.shaky_reasons(), None
                 top = int(view.data.position[0])
-                yield {"test": "6 texts", "model": f"{name}, {kind}", "case": i, "flagged": side > 0, "verdict": "say" if view.steady else "shaky",
+                yield {"test": "6 texts", "model": f"{name}, {kind}", "case": i, "flagged": side > 0, "verdict": "steady" if view.steady else "shaky",
                        "named": case.words[top], "true": text.split()[int(push.argmax())], "right": bool(push.max() > 0 and push[top] >= push.max() - 1e-9),
                        "share": push[top] / push.max() if push.max() > 0 else None}
 
@@ -238,11 +238,29 @@ def models(folder, half="first", tests="123"):
                 yield test, f"{name}, {'adds up' if adds_up else 'ordinary'}", network(past, was, adds_up), past, new, limit
 
 
+def reference_pushes(adapter, background, row, target):
+    """Average exact contributions across every background row, including a short last batch."""
+    from openassureai.shapley import exact_shapley
+    from openassureai.tables import MAX_BACKGROUND
+
+    # Shapley values are linear in the coalition scores, which are means over rows.
+    total = pd.Series(0., index=background.columns)
+    used = 0
+    for start in range(0, len(background), MAX_BACKGROUND):
+        batch = background.iloc[start:start + MAX_BACKGROUND]
+        result = exact_shapley(adapter, batch, row, target)
+        count = result.metadata["background_rows"]
+        total += count * pd.Series(result.values)
+        used += count
+    if used != len(background) or not used:
+        raise ValueError(f"Reference used {used} of {len(background)} rows")
+    return total / used, used
+
+
 def measure(a):
     from openassureai import explore
     from openassureai.core import SklearnAdapter
     from openassureai.gradients import TorchTableAdapter, captum_available
-    from openassureai.shapley import exact_shapley
     part, parts = map(int, a.part.split("/"))
     found, start = [], time.time()
     for k, (test, name, model, past, new, limit) in enumerate(models(a.data, a.half, a.tests)):
@@ -272,10 +290,12 @@ def measure(a):
         for i in ids:
             case = explore(net or model, past, new.loc[[i]], target="bad", limit=limit, **options)
             view, side = case.check_claim(), 1 if case.chance >= limit else -1
+            reference_rows = None
             if truth is not None:
                 push = side * truth.loc[i]
             elif test[0] in "25":
-                push = side * pd.Series(exact_shapley(model if net else SklearnAdapter(model), big, new.loc[[i]], "bad").values)
+                reference, reference_rows = reference_pushes(model if net else SklearnAdapter(model), big, new.loc[[i]], "bad")
+                push = side * reference
             else:
                 push = None
             top, named = case.main_reason, None if push is None else push.idxmax()
@@ -283,12 +303,16 @@ def measure(a):
                           "checks": view.checks["comes_first"] + view.checks["drives_score"], "points": view.checks["points_this_way"],
                           "partner": max(view.together, key=view.together.get, default=None), "together": max(view.together.values(), default=0),
                           "both": None if test[0] != "3" else {top, next((f for f in case.features if case.labels[f] == view._also), None)} == model.names,
+                          "background_rows": len(case.used), "reference_rows": reference_rows,
                           "true": named, "right": top == named,
                           "share": None if push is None or top is None else push[top] / push.max()})
         print(f"{time.time() - start:5.0f}s {name}: {len(ids)}", flush=True)
     if "6" in a.tests:
         found += measure_texts(a, part, parts)
-    pd.DataFrame(found).to_csv(a.out, index=False)
+    results = pd.DataFrame(found)
+    results["part"] = part
+    results["parts"] = parts
+    results.to_csv(a.out, index=False)
 
 
 def interval(right, n):
@@ -301,20 +325,40 @@ def interval(right, n):
 
 
 def summary(files):
-    data, fine = pd.concat([pd.read_csv(f, keep_default_na=False, na_values=[""]) for f in files]), True
+    data = pd.concat([pd.read_csv(f, keep_default_na=False, na_values=[""]) for f in files], ignore_index=True)
+    if "parts" in data:
+        sizes = data.parts.unique()
+        if len(sizes) != 1 or set(data.part) != set(range(int(sizes[0]))):
+            raise ValueError("Include every part of a single run in the summary.")
+    if data.duplicated(["test", "model", "case"]).any():
+        raise ValueError("Repeated cases for the same test and model. Check the input files.")
+    # Older text CSVs used 'say' as a placeholder for a steady top word.
+    data.loc[(data.test == "6 texts") & (data.verdict == "say"), "verdict"] = "steady"
+    fine = True
     for test in ("1 known", "2 boosted", "4 network known", "5 network", "6 texts"):
         part = data[data.test == test]
         if part.empty:
             continue
-        say = part[part.verdict == "say"]
+        if test in ("2 boosted", "5 network"):
+            if "reference_rows" not in part or part.reference_rows.isna().any():
+                print("Reference row counts unavailable for this run.")
+                fine = False
+            else:
+                counts = part.groupby(["background_rows", "reference_rows"]).size()
+                print(f"\n{test} cases by background and reference size:\n{counts.to_string()}")
+                fine &= bool((part.reference_rows == 2000).all() and (part.background_rows == 200).all())
+        verdict, label = ("steady", "Steady") if test == "6 texts" else ("say", "Say it")
+        say = part[part.verdict == verdict]
         rate, (low, high) = say.right.mean(), interval(say.right.sum(), len(say))
         worst = say.groupby("model").right.mean().min()
-        print(f"\nTest {test}: {len(part)} cases. Say it: {len(say)} ({len(say) / len(part):.0%}), right {rate:.1%} "
+        print(f"\nTest {test}: {len(part)} cases. {label}: {len(say)} ({len(say) / len(part):.0%}), "
+              f"right {say.right.sum()} of {len(say)} ({rate:.1%}) "
               f"(95% interval {low:.1%} to {high:.1%}), worst model {worst:.1%}. Top reason with no check: right {part.right.mean():.1%}")
         print(part.groupby("verdict").right.agg(["size", "mean"]).round(3).to_string())
         print(say.groupby("model").right.agg(["size", "mean"]).round(3).to_string())
-        print("wrong Say it, strength of the named reason as a share of the true one:", say[~say.right].share.round(2).tolist())
-        marks = {"right often enough": rate >= .95 and low >= .92 and worst >= .90, "better than no check": rate > part.right.mean(),
+        print(f"wrong {label}, strength of the named reason as a share of the true one:", say[~say.right].share.round(2).tolist())
+        marks = {"right often enough": bool(rate >= .95 and low >= .92 and worst >= .90),
+                 "better than no check": bool(rate > part.right.mean()),
                  "given often enough": len(say) / len(part) >= .25}
         print(marks)
         fine &= all(marks.values())
@@ -324,15 +368,38 @@ def summary(files):
         once, both = (pair.verdict == "say").mean(), care.both.astype(bool).mean()
         print(f"\nTwo together: {len(pair)} cases. Say it for one: {once:.1%}. Of {len(care)} with care, named both: {both:.1%}\n",
               pair.groupby(["model", "verdict"]).size().to_string())
-        marks = {"one alone at most 10%": once <= .10, "names both": both >= .90}
+        marks = {"one alone at most 10%": bool(once <= .10), "names both": bool(both >= .90)}
         print(marks)
         fine &= all(marks.values())
     print("\nALL PASS MARKS MET" if fine else "\nNOT ALL PASS MARKS MET")
+    return fine
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("--data"), p.add_argument("--cases", type=int, default=60), p.add_argument("--part", default="0/1")
-    p.add_argument("--half", default="first", choices=["first", "second"]), p.add_argument("--tests", default="123"), p.add_argument("--out"), p.add_argument("--summary", nargs="+")
+    p = argparse.ArgumentParser(description="Measure explanations on held-out cases or summarize result files.")
+    p.add_argument("--data", type=Path, help="Folder for cached UCI data")
+    p.add_argument("--cases", type=int, default=60, help="Maximum per decision side per model (default 60)")
+    p.add_argument("--part", default="0/1", help="Zero-based part and total, e.g. 0/2")
+    p.add_argument("--half", default="first", choices=["first", "second"])
+    p.add_argument("--tests", default="123", help="Test numbers from the plan, e.g. 123456 or 45")
+    p.add_argument("--out", type=Path, help="CSV output path")
+    p.add_argument("--summary", nargs="+", help="Combine all parts of one run")
+    p.add_argument("--require-pass", action="store_true", help="Fail the summary if any statistical target is missed")
     a = p.parse_args()
-    summary(a.summary) if a.summary else measure(a)
+    if a.summary:
+        passed = summary(a.summary)
+        if a.require_pass and not passed:
+            raise SystemExit(1)
+    else:
+        if a.require_pass:
+            p.error("--require-pass applies to --summary")
+        if not a.data or not a.out:
+            p.error("provide --data and --out to run a measurement")
+        if a.cases < 1 or not a.tests or set(a.tests) - set("123456"):
+            p.error("use a positive case count and test numbers from 1 through 6")
+        part, _, count = a.part.partition("/")
+        if not part.isdecimal() or not count.isdecimal() or int(part) >= int(count):
+            p.error("--part must be a zero-based part and total, e.g. 0/2")
+        a.data.mkdir(parents=True, exist_ok=True)
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        measure(a)

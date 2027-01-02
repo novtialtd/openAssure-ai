@@ -6,7 +6,7 @@ A method works out how much each detail moved the score. Name it with `method`:
 case.why(method="lime", plot="bars")
 ```
 
-If you name none, you get Integrated Gradients for a PyTorch network when Captum is installed, and SHAP for everything else.
+The default for a PyTorch network with Captum installed is Integrated Gradients. Otherwise, the default is SHAP when available. Without SHAP, Exact Shapley handles up to 12 columns.
 
 ## SHAP
 
@@ -14,7 +14,7 @@ If you name none, you get Integrated Gradients for a PyTorch network when Captum
 
 ## Exact Shapley
 
-`method="exact"`. Tries every combination of details, so nothing is estimated. For models with up to 12 columns.
+`method="exact"`. Tries every combination of up to 12 details. The result is exact for the selected background. When more than 200 past cases are available, the library draws a repeatable sample of 200.
 
 If you name no method, it is left out when it would take more than about 20 seconds. Naming it waits for it.
 

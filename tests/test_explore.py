@@ -298,11 +298,49 @@ def test_report_opens_with_no_more_than_the_check_supports(tmp_path):
     level = x[["loan", "debts"]].mean()
     close = pd.DataFrame([{"income": 60., "loan": level.loan + 20, "debts": level.debts + 30, "age": 0.}])
     shaky = lead(explore(Line(), x, close, target="missed", limit=.05))
-    assert "No single reason stands out" in shaky and "<b>Loan" in shaky and "<b>Debts" in shaky
+    assert "Do not say it" in shaky and "the details pushed the other way" in shaky
     near = lead(lending(limit=float(Line().predict_proba(ROW)[0, 1]) - .0005))
-    assert "too close to call" in near and "a person should review this applicant" in near and "main reason" not in near
+    assert "Too close to call" in near and "a person should review this applicant" in near and "main reason" not in near
     average = lead(explore(Line(), x, pd.DataFrame([x.mean()]) + .3, target="missed"))
     assert "too close to the average" in average and "main reason was" not in average
+
+
+def test_report_does_not_endorse_a_steady_reason_in_the_wrong_direction(tmp_path):
+    case = lending(limit=.9)
+    assert case.shaky_reasons().steady
+    checked = case.check_claim()
+    assert checked.verdict == "do_not_say"
+    page = case.report(tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "Do not say it" in page and checked._lead in page
+    assert "The main reason was" not in page and "was the main reason all" not in page
+
+
+def test_report_with_only_words_skips_tipping_points(tmp_path):
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import OneHotEncoder
+
+    past = pd.DataFrame({"colour": ["green", "red"] * 50})
+    model = make_pipeline(OneHotEncoder(), LogisticRegression()).fit(past, [0, 1] * 50)
+    case = explore(model, past, {"colour": "red"}, target=1, limit=.5)
+    path = tmp_path / "report.html"
+    page = case.report(path).read_text(encoding="utf-8")
+    assert "Say it" in page and "Does it really drive the score?" in page
+    assert "What would change the decision?" not in page
+    with pytest.raises(ValueError, match="one number that varies"):
+        case.report(path, ["tipping_points"])
+    with pytest.raises(ValueError, match="cannot be used"):
+        case.report(path, change=("colour",))
+
+
+def test_report_with_constant_input_includes_only_available_views(tmp_path, monkeypatch):
+    monkeypatch.setattr("openassureai.case.find_spec", lambda name: None)
+    case = explore(Only(), pd.DataFrame({"size": [1.] * 4}), {"size": 2.}, target=1, limit=.4)
+    page = case.report(tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "What moved the score" in page
+    assert "What would change the decision?" not in page and "Does a second method agree?" not in page
+    with pytest.raises(ValueError, match="No second method"):
+        case.report(tmp_path / "second.html", ["second_opinion"])
 
 
 def test_report_draws_the_steps_once(tmp_path):

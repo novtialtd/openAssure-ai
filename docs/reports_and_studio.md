@@ -9,14 +9,24 @@
 case.report("report.html", change=("loan_amount", "other_debts"))
 ```
 
-`change` names the details that can really change, for the part on what would flip the decision. To choose what goes in, name the views:
+With a decision limit, the opening gives the same verdict and advice as `case.check_claim()`.
+The default report also shows the checks behind that verdict. A reason can rank first
+every time and still need a second reason alongside it.
+
+`change` names the details that can really change. By default the report skips Tipping Points
+when there is no varying numeric input, and skips the second opinion when only one method
+is available. Asking for an unavailable view explicitly raises an error.
+
+Choose the sections by name. This shorter report keeps the verdict in the opening.
 
 ```{run}
 :quiet:
 case.report("short.html", ["why", "shaky_reasons"], title="Why this loan was declined")
 ```
 
-It starts like this:
+Add `"check_claim"` to that list to include the evidence behind the verdict.
+
+The report includes plots like these.
 
 ![The report on one made-up loan application](images/report.png)
 

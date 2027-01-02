@@ -1,15 +1,16 @@
 # Check a Reason
 
-A method always gives a main reason, even when that reason would change if you asked again. `check_claim` tests one sentence, such as “Declined mainly because of Other debts”, before you give it to anyone.
+`check_claim` tests a statement about one decision, such as “Declined mainly because of Other debts”. A detail can rank first even when another detail is essential to its effect.
 
 ## What it checks
 
-1. **Does the reason come first, on its own, every time?** It asks 7 times: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases.
+1. **Does the reason come first, on its own, every time?** It checks the original case, three trials with nearby numeric values and three trials with different samples of past cases.
 2. **Does the score move most when that detail is taken away?** The detail's value is swapped for the one in each of up to 200 past cases, and the scores are averaged.
-
 3. **Does it count on its own?** Both that detail and each other one are taken away together. If 40% or more of the reason's effect was there only because of one other detail, the two are named together.
 
-It needs the `limit`, because a reason only makes sense for a decision.
+Set `limit` to the threshold used for the decision. If a trial changes the decision, the answer is “Too close to call”. If the score moved away from the decision compared with the average, the answer is “Do not say it”.
+
+For each numeric trial the library draws a relative change with a standard deviation of 5% and uses the nearest value seen in that column or the original case. A term of 48 months can stay at 48. Words and missing values stay fixed. Trials can repeat, and a combination of individually valid values can still be unrealistic. With 800 or more past cases, the four groups of 200 past cases are disjoint. Smaller backgrounds can produce overlapping groups.
 
 ## The four answers
 
@@ -25,6 +26,7 @@ It needs the `limit`, because a reason only makes sense for a decision.
 These examples use the model from the [Quick Start](quick_start.md).
 
 ```{run}
+:verdict: say
 def applicant(row):
     return explore(model, past, new.iloc[[row]], target="missed", limit=0.30,
                    outcome="missed payments", noun="applicant", above="Declined", below="Approved")
@@ -44,15 +46,17 @@ view.verdict
 Another applicant:
 
 ```{run}
+:verdict: care
 applicant(131).check_claim()
 ```
 
 ### Do not say it
 
-Name a detail to check a reason that someone else gave. This is the applicant from the Quick Start:
+For the same applicant, check whether the loan amount is the main reason. The model gives other details more weight.
 
 ```{run}
-case.check_claim("loan_amount")
+:verdict: do_not_say
+applicant(131).check_claim("loan_amount")
 ```
 
 ### Too close to call
@@ -60,6 +64,7 @@ case.check_claim("loan_amount")
 This applicant is just over the limit. A person should review the case before anyone gives a reason.
 
 ```{run}
+:verdict: too_close
 applicant(974).check_claim()
 ```
 
@@ -79,32 +84,35 @@ If two details matter equally, neither is the main reason. The page then names t
 
 ## What our tests found
 
-- In 1,440 made-up cases where the true main reason was known, steady reasons matched it 87% of the time, and shaky ones 64%.
-- On public datasets, steady reasons almost always stayed the same when checked further. Those tests used at least 800 past cases. With fewer, the check is weaker.
-
 ### How often “Say it” is right
 
-We set the pass marks before each test. The tests used real credit card and phone customers, text messages and reviews that the models had not learned from.
+The benchmark used credit card and phone customers held out from training. “Say it” is given only in some cases. For example, the first row shows that the check endorsed a single reason in 922 of 1,156 cases. Of those 922 reasons, 898 matched the known answer.
 
-| Test | “Say it” given | “Say it” was right | Top reason, with no check |
-|---|---|---|---|
-| Tables, the true main reason is known | 378 of 579 | **96.8%** | 93.6% |
-| Tables, ordinary boosted models | 149 of 200 | **100%** | 94.5% |
-| PyTorch networks, the true main reason is known | 154 of 196 | **96.1%** | 95.4% |
-| PyTorch networks, ordinary | 142 of 199 | **97.9%** | 95.0% |
-| Texts, the true main word is known | 313 of 480 | **100%** | 92.5% |
+| Model and method | “Say it” given | Matched | Rate |
+|---|---:|---:|---:|
+| Tables, known reason | 922 of 1,156 | 898 of 922 | 97.4% |
+| Networks, known reason, SHAP | 321 of 394 | 311 of 321 | 96.9% |
+| Networks, known reason, Integrated Gradients | 319 of 394 | 306 of 319 | 95.9% |
 
-- **Two marks were missed, by a little.** The first test included six models, and on one of them “Say it” was right 88.2% of the time, where we wanted 90%. For networks with a known reason, the lowest likely rate was 91.8%, where we wanted 92%.
-- **Every mistake was on a customer below the limit**, who was not flagged. All 324 “Say it” answers for flagged customers were right. Below the limit, 478 of 499 were.
-- For ordinary models there is no exact truth. They were compared with a calculation on 10 times as many past cases, which shows that the reason stays the same. It does not prove that the reason is true.
-- The networks were explained with SHAP. With Integrated Gradients, “Say it” was right 96.4% and 100% of the time.
-- Text has no “Say it”. We measured how often a **Steady** main word was the true one, with word-count models and texts of 5 to 20 words. Language models were not part of this test.
+For ordinary models the true reason is unknown. Here the test asks whether a larger calculation gives the same answer.
 
-An earlier test on other customers gave similar results for tables: 97.3% and 99.4%. To repeat them, run `tools/measure_say_it.py`.
+| Model and method | “Say it” given | Agreed with reference | Rate |
+|---|---:|---:|---:|
+| Boosted tables | 295 of 399 | 295 of 295 | 100% |
+| Networks, SHAP | 270 of 398 | 269 of 270 | 99.6% |
+| Networks, Integrated Gradients | 257 of 398 | 254 of 257 | 98.8% |
+
+The usual explanation uses 200 past cases. The reference now includes all 2,000 past cases in ten batches. The earlier benchmark supplied 2,000 rows but the explainer used only 200. The table above replaces those earlier agreement figures.
+
+The full run met the planned targets. For networks with known reasons, the Integrated Gradients result had a 95% interval of 93.2% to 97.6%. A smaller local run had the same rounded match rate but a lower bound of 91.8%, below the 92% target. The [validation record](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md) gives the sample sizes, intervals, unchecked rates and commands for both runs.
+
+### Text classifiers
+
+The text API checks whether the leading word is **Steady**. The word stayed in first place in 638 of 960 evaluations and matched the known leading word in 637 of those 638 (99.8%). This test used word-count models and English texts of 5 to 20 words. Language models and the tabular “Say it” verdict are outside this test.
 
 ### Two details that only count together
 
-Some models flag a customer only when two details are both bad. Then neither is the reason on its own. We built six such models. In 165 cases the answer was “Say it with care” and named both. In the other 82 it was “Too close to call”. It was never “Say it”.
+Six models flagged a customer only when two details were both bad. Across 494 cases, the answer was “Say it with care” in 450 and “Too close to call” in 44. Every “Say it with care” answer named both details. None gave “Say it” for one alone.
 
 ## What it cannot tell you
 

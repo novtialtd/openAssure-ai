@@ -396,10 +396,10 @@ def shaky(case, method, results, mains, flips, result, plot):
     counts = pd.Series(mains).value_counts()
     name, side = case.labels.get(first), case._side(results[0].prediction, results[0].baseline)
     ways = [_TRIES[i] if tries == len(_TRIES) else f"Try {i + 1}" for i in range(tries)]
-    strongest = [f"{way}: {case.labels[m]} was the main reason, {_amount(100 * r.values[m])}." if m is not None
+    strongest = [f"{way}: {case.labels[m]} ranked first, {_amount(100 * r.values[m])}." if m is not None
                  else f"{way}: tied for first: {_leading_names(case, r)}." for way, m, r in zip(ways, mains, results)]
     advice, dots = "", _dots(mains, strongest)
-    meaning = f"A filled dot means {name} was the main reason." if first is not None else "A filled dot means a tie for first."
+    meaning = f"A filled dot means {name} ranked first." if first is not None else "A filled dot means a tie for first."
     if result == "too_close":
         if case.limit is None:
             stayed = f"{'above' if side > 0 else 'below'} the average"
@@ -416,21 +416,22 @@ def shaky(case, method, results, mains, flips, result, plot):
                       for way, r in zip(ways, results)])
         meaning = f"A filled dot means the result was the same: {stayed}."
     elif result == "steady":
-        summary = f"Steady. {name} was the main reason all {tries} times."
+        summary = f"Steady. {name} ranked first all {tries} times."
     elif None in mains:
         summary = f"Shaky. There was a tie for first in {mains.count(None)} of {tries} tries."
         advice = "Do not name a single main reason."
     else:
         others = [f for f in counts.index if f != first]
-        summary = (f"Shaky. {name} was the main reason {counts[first]} of {tries} times. " +
+        summary = (f"Shaky. {name} ranked first {counts[first]} of {tries} times. " +
                    ", ".join(f"{case.labels[f]} {counts[f]}" for f in others) + ".")
-        advice = "Do not rely on one main reason here. Name them together."
+        advice = "Do not rely on one main reason here."
     leaders = list(dict.fromkeys(f for r in results for f in case._leaders(r)))
     rivals = list(dict.fromkeys([*leaders, *sorted(case.features, key=lambda f: -side * results[0].values[f])]))[:max(3, len(leaders))]
     points = {f: [100 * side * r.values[f] for r in results] for f in rivals}
     verb = "raised" if side > 0 else "lowered"
     ranges = _ranges([(case.labels[f], p) for f, p in points.items()], side)
-    how = (f"The {tries} tries: once as it is, 3 times with the numbers changed by about 5%, and 3 times with other past cases. "
+    how = (f"The {tries} tries: once as it is, 3 times with nearby observed numbers, and 3 times with other past cases. "
+           "A number can stay the same when there is no nearby alternative. "
            "Even a steady reason does not mean the decision is fair or correct.")
     if not case.separate_groups:
         how += " There were too few past cases for separate groups, so the groups share some."
@@ -552,7 +553,8 @@ def claim(case, reason, results, mains, without, shared=dict):
             ([f"{100 * r.values[reason]:.1f}"] if reason is not None else [])
             for t, c, s, r in zip(_TRIES, chances, same, results)])
         return (f"{rows}<details><summary>See all {tries} tries</summary>{table}"
-                f"<p class='note'>Reasons: {NAMES[case.method]}, compared with {len(case.used):,} past cases. Numbers were changed at random by about 5%.</p></details>{command}"
+                f"<p class='note'>Reasons: {NAMES[case.method]}, compared with {len(case.used):,} past cases. "
+                f"Numeric trials use nearby observed values, which can include the original value.</p></details>{command}"
                 "<p class='note'>A verdict describes the model, not whether the decision is fair or correct. “Say it” can be wrong.</p>")
 
     def body(code):
@@ -833,18 +835,25 @@ def card(case):
     return f"<div class='oa'><style>{CSS}</style><p>{_facts(case)}<br>{_compared(case)}</p><div class='menu'>{_table(['To see', 'Run'], rows)}</div></div>"
 
 
-def _reason(case):
-    """What the report's opening line can say about the reason: no more than the check supports."""
+def _score_reason(case):
+    """Without a decision limit, describe only stability relative to the average."""
     results, _, _, result = case._holds_up(case.method)
     if result == "too_close":
-        if case.limit is None:
-            return "That is too close to the average to give a main reason."
-        return f"That is too close to call: small changes flip the decision, so a person should review this {escape(case.noun)} before a reason is given."
+        return "That is too close to the average to give a main reason."
     leaders = dict.fromkeys(f for r in results for f in case._leaders(r))
     named = [f"<b>{escape(case.labels[f])}: {escape(show(case.row[f].iloc[0]))}</b>" for f in leaders]
     if result == "steady":
         return f"The main reason was {named[0]}."
     return f"No single reason stands out. The strongest were {', '.join(named[:-1])} and {named[-1]}."
+
+
+def _decision_reason(case, checked):
+    verdict = f"<b>{VERDICTS[checked.verdict]}.</b>"
+    if checked.verdict == "say":
+        feature = checked.reason
+        value = show(case.row[feature].iloc[0])
+        return f"{verdict} The main reason was <b>{escape(case.labels[feature])}: {escape(value)}</b>."
+    return f"{verdict} {escape(checked._lead)}"
 
 
 def write_report(case, path, made, title):
@@ -854,11 +863,18 @@ def write_report(case, path, made, title):
         title = what
     lead = f"The model put the chance of {escape(case.outcome)} at <b>{100 * case.chance:.0f}%</b>. "
     if case.limit is not None:
-        lead += f"The limit is {_limit(case)}. "
-    lead += _reason(case)
-    heads = {"why": "What moved the score", "shaky_reasons": "Can you rely on the main reason?", "second_opinion": "Does a second method agree?",
+        checked = made.get("check_claim") or case.check_claim()
+        lead += f"The limit is {_limit(case)}. " + _decision_reason(case, checked)
+    else:
+        lead += _score_reason(case)
+    heads = {"check_claim": "Can you rely on the main reason?", "why": "What moved the score",
+             "shaky_reasons": "Does the same detail rank first?", "second_opinion": "Does a second method agree?",
              "tipping_points": "What would change the decision?"}
-    parts = "".join(f"<section><h2>{heads[name]}</h2>{view._body(False)}</section>" for name, view in made.items())
+    parts = ""
+    for name, view in made.items():
+        # The verdict is already in the opening and the plots have their own sections.
+        body = f"<div class='cl'>{view._proof()}</div>" if name == "check_claim" else view._body(False)
+        parts += f"<section><h2>{heads[name]}</h2>{body}</section>"
     details = _table(["Detail", "Value"], [["Method", NAMES[case.method]], ["Details used by the model", str(len(case.features))],
                                            ["Average for the past cases", f"{100 * result.baseline:.1f}%"], ["Exact score", f"{100 * case.chance:.1f}%"]])
     about = (f"<section><h2>About this report</h2><p>It describes how the model behaves. It does not prove what causes {escape(case.outcome)}. "

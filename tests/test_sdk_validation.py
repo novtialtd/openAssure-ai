@@ -1,4 +1,4 @@
-"""Behavioural reconstruction from the earlier RC12 review."""
+"""Validation of adapter outputs, search constraints and explanation inputs."""
 
 from types import SimpleNamespace
 import numpy as np

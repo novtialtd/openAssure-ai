@@ -284,7 +284,7 @@ class Decisions:
         return {"summary": self._most(case), "html": views.why(case, methods, None, list(case._skipped.values()))._body(False)}
 
     def _flip(self, case, place):
-        numbers = [f for f in case.features if f not in case.words and not is_missing(case.row[f].iloc[0]) and case.background[f].nunique() > 1]
+        numbers = case._tipping_features()
         change = [f for f in self.change if f in numbers]
         if not (change if self.change else numbers):
             return {"summary": f"This {case.noun} has no number here that can be changed.", "html": ""}

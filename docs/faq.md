@@ -10,7 +10,7 @@ No. It means the main reason stayed the same when we asked again. It says nothin
 
 ## What does “Too close to call” mean?
 
-The score is so near the limit that a small change gave the other decision. Any reason would be a reason for a decision that may not hold. A person should review the case.
+At least one trial changed the decision. A small input change can cause a large score change, so the original score can be some distance from the limit. A person should review the case before giving a reason.
 
 ## Why does LIME refuse my data?
 
@@ -26,7 +26,7 @@ Up to 100 columns with SHAP and 12 with Exact Shapley. In Studio, Exact Shapley 
 
 ## How many past cases should I give?
 
-Give all you have. 200 are picked at random to compare with, and the 7 tries use other past cases as well. Give 800 or more if you can. With fewer, those groups overlap and the check is weaker.
+Choose past cases that represent the comparison you want to make. The library uses up to 200 for the explanation. With at least 800, the three other samples each use a separate group of 200. With fewer, the groups can overlap.
 
 ## Why did my explanation change after an update?
 

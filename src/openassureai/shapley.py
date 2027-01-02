@@ -20,8 +20,9 @@ class TooSlow(RuntimeError):
 def exact_shapley(adapter, background, observation, target, *, max_background=MAX_BACKGROUND, max_seconds=None):
     """Explain one row by trying every combination of columns, for up to 12 columns.
 
-    Every combination of details is scored, so nothing is sampled. The model is called
-    with ``rows * 2**columns`` rows in total. With ``max_seconds``, raises ``TooSlow``
+    Every combination of details is scored against up to ``max_background`` past
+    cases (at most 200). Larger backgrounds are sampled deterministically.
+    The model scores ``background_rows * 2**columns`` rows. With ``max_seconds``, raises ``TooSlow``
     when the first batches show it would take longer.
     """
     bg, x = frame(background), frame(observation)
