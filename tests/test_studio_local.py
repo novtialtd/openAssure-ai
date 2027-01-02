@@ -1,4 +1,4 @@
-"""The free Studio: one local user, no enterprise features, private storage."""
+"""Test single-user Studio, local access and optional private storage."""
 import asyncio
 
 import numpy as np

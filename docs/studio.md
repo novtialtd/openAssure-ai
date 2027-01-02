@@ -71,6 +71,5 @@ private folder. It holds up to 100 records of up to 512 KiB each.
 
 `serve_studio` listens on 127.0.0.1 only and creates a new token at each start by default.
 There is one token and no accounts. Keep the link private and do not expose Studio to a network.
-OpenAssure Enterprise, a separate package for teams, has not yet been released.
 
 Group comparisons are descriptive and are not a fairness verdict.

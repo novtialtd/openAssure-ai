@@ -1,6 +1,6 @@
 """Independent verification of signed release-assurance evidence.
 
-Signing belongs to the commercial package. Anyone can verify with this module.
+This module verifies existing records and does not create signatures.
 
 An evidence bundle is a point-in-time attestation by the holder of a
 deployment-controlled Ed25519 signing key, not an independent certification
