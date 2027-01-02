@@ -1,6 +1,8 @@
 # Methods
 
-A method works out how much each detail moved the score. Name it with `method`:
+A method works out how much each detail moved the score. To create `case`, run the first two Quick Start cells
+to [train the model](quick_start.md#train-a-model) and [choose a decision](quick_start.md#choose-a-decision-to-explain).
+Then choose a method with `method`.
 
 ```{run}
 case.why(method="lime", plot="bars")

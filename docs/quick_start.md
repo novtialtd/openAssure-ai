@@ -2,6 +2,9 @@
 
 This page trains a small loan model on made-up applicants and explains one decision. Follow the [installation guide](installation.md) for the SHAP extra, then run each part in the same notebook.
 
+The first two code blocks set up the loan examples used throughout the guides.
+You can also copy both blocks from [loan.py](https://github.com/novtialtd/openAssure-ai/blob/main/docs/_examples/loan.py).
+
 ## Train a model
 
 ```{run}
@@ -45,3 +48,5 @@ This writes one page that needs no code to read.
 :quiet:
 case.report("report.html")
 ```
+
+To review several decisions in a browser, [launch Studio from a terminal](reports_and_studio.md#open-studio).

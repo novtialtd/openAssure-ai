@@ -18,6 +18,8 @@ Both compare with up to 200 past cases. [Supported Models](supported_models.md#r
 `make_lagged_supervised` turns a series into a table of past values. `ForecastAdapter` then explains one step ahead at a time. This one predicts 1 and 3 steps ahead:
 
 ```{run}
+import numpy as np
+import pandas as pd
 from sklearn.linear_model import LinearRegression
 from openassureai import ForecastAdapter, make_lagged_supervised
 

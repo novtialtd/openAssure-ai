@@ -4,12 +4,15 @@ OpenAssure AI is a library with an optional local, single-user Studio.
 Studio listens on your own computer only. Do not expose it to a network. Load only
 models you trust, and keep saved Studio files private because they are not encrypted.
 
-To report a suspected vulnerability, use Security > Report a vulnerability on
-GitHub. If that is not available, open an issue that asks for a private contact
-and gives no details. Do not
-post exploit details, credentials or customer records in public issues.
-Include the affected version, a minimal synthetic reproduction, impact and
-suggested mitigation where possible.
+## Report a vulnerability
+
+[Send a private vulnerability report on GitHub](https://github.com/novtialtd/openAssure-ai/security/advisories/new).
+Sign in to GitHub and include the affected version, the impact and a minimal example with
+made-up data. Include a suggested fix if you have one. Use the private report for follow-up.
+
+If you cannot use the form, open a blank issue asking for a private contact without
+describing the problem. Keep vulnerability details, credentials and customer records out
+of public issues, commits and pull requests.
 
 ## Release controls
 

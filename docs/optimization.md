@@ -4,6 +4,8 @@
 
 ## Set the rules
 
+Run the [first two Quick Start cells](quick_start.md#train-a-model) to train the loan model and create the applicants.
+
 ```{run}
 from openassureai import DomainConstraints, SklearnAdapter, optimize_counterfactuals
 

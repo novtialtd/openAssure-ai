@@ -4,7 +4,12 @@
 
 ## Set it up
 
-Give it the cases to explain, at least 20. `actual` is what really happened to each one. It is only needed for [permutation importance](#permutation-importance).
+Start with the first two Quick Start cells in the same notebook.
+[Train a model](quick_start.md#train-a-model) to get `model` and the past applicants in `past`.
+Then [choose a decision](quick_start.md#choose-a-decision-to-explain) to generate the new applicants
+in `new` and their outcomes in `new_happened`.
+
+Give `explore_all` at least 20 cases to explain. `actual` is what really happened to each one. It is only needed for [permutation importance](#permutation-importance).
 
 ```{run}
 :quiet:

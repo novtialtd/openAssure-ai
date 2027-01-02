@@ -2,6 +2,8 @@
 
 [Check a Reason](check_a_reason.md) gives an answer in words. `assess` gives the measurements, for one explanation.
 
+Run the [first two Quick Start cells](quick_start.md#train-a-model) to set up this example for applicant 22.
+
 ```{run}
 from openassureai import SklearnAdapter, assess, shap_explain
 

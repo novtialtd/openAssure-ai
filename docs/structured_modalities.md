@@ -11,6 +11,7 @@ Say what the scores are with `OutputSpec`: `"probability"`, `"logit"` for raw sc
 This model reads handwritten digits. `explain_image` covers one 2 by 2 patch at a time:
 
 ```{run}
+import pandas as pd
 from sklearn.datasets import load_digits
 from sklearn.linear_model import LogisticRegression
 from openassureai import OutputSpec, explain_image
@@ -30,7 +31,8 @@ pd.DataFrame([{"patch": part.label, "effect": round(part.delta, 3)} for part in 
 - `image_heatmap(result)` spreads the effects over the pixels, ready to draw.
 - Prepare the image as your model needs it first. Nothing is resized.
 
-For PyTorch, wrap the model with `TorchVisionAdapter(model)`. If it has convolution layers, `grad_cam` gives a heat map from inside one of them:
+For PyTorch, supply your own trained convolutional network as `network` and an image in the format it expects.
+Replace `features.6` with the name of a convolution layer in that network. `grad_cam` gives a heat map from that layer.
 
 ```python
 from openassureai import TorchVisionAdapter, grad_cam
@@ -43,7 +45,8 @@ Its values are relative, from 0 to 1. They are not probabilities.
 
 ## Text
 
-[`explore_text`](explain_text.md) is the simple way. `explain_text` works on the numbers a tokenizer gives, and lets you choose what a hidden token becomes:
+[`explore_text`](explain_text.md) is the simple way. `explain_text` works on the numbers a tokenizer gives and lets you choose what a hidden token becomes.
+Supply your own trained text classifier as `network` and its matching `tokenizer`. This example assumes a mask token and two output classes in the order `routine`, `review`.
 
 ```python
 from openassureai import OutputSpec, TorchTextAdapter, explain_text
@@ -63,6 +66,8 @@ result = explain_text(
 
 ```{run}
 import networkx as nx
+import numpy as np
+import pandas as pd
 from openassureai import explain_graph
 
 accounts = nx.Graph([("Ana", "Ben"), ("Ana", "Cal")])

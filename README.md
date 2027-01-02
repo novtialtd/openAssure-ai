@@ -2,7 +2,7 @@
 
 OpenAssure AI is an open-source Python library for explaining model decisions. It checks whether the main reason stays the same across repeated explanations, how much it moves the score, and whether it depends on another feature.
 
-[Quick Start](https://openassure-ai.readthedocs.io/en/latest/quick_start.html) · [Documentation](https://openassure-ai.readthedocs.io/) · [Validation](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md) · [Contributing](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md)
+[Quick Start](https://openassure-ai.readthedocs.io/en/latest/quick_start.html) · [Documentation](https://openassure-ai.readthedocs.io/) · [Validation](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md) · [Contributing](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md) · [Roadmap](https://github.com/novtialtd/openAssure-ai/blob/main/ROADMAP.md)
 
 ![Studio showing why a made-up applicant was declined, and that income must not be given as the only reason](https://raw.githubusercontent.com/novtialtd/openAssure-ai/main/docs/images/studio.png)
 
@@ -81,12 +81,23 @@ Read it at [openassure-ai.readthedocs.io](https://openassure-ai.readthedocs.io).
 
 ## Contributing
 
-You can help by improving an example, reporting a model that behaves unexpectedly, or fixing an issue. The [contributor guide](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md) maps the repository and walks you through your first test. Use made-up data when [reporting a bug](https://github.com/novtialtd/openAssure-ai/issues/new/choose). For security issues, follow the [private reporting instructions](https://github.com/novtialtd/openAssure-ai/blob/main/SECURITY.md).
+New here? [Choose a first issue](https://github.com/novtialtd/openAssure-ai/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
+or try the Quick Start and tell us where you got stuck. The [contributor guide](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md)
+walks you through setup, your first test and a pull request. Please follow the
+[code of conduct](https://github.com/novtialtd/openAssure-ai/blob/main/CODE_OF_CONDUCT.md).
+
+Use made-up data to [report a bug](https://github.com/novtialtd/openAssure-ai/issues/new?template=bug_report.md)
+or [suggest a feature](https://github.com/novtialtd/openAssure-ai/issues/new?template=feature_request.md).
+For suspected vulnerabilities, follow the [private reporting instructions](https://github.com/novtialtd/openAssure-ai/blob/main/SECURITY.md).
 
 ## About
 
-OpenAssure Enterprise, a separate commercial package that is not yet released, adds accounts, approvals and signed evidence for teams. This library works on its own and never needs it.
+OpenAssure AI is maintained by NOVTIA LTD. The Python library and local, single-user Studio are open source.
+You can use both on your own computer without an OpenAssure account.
 
-It was previously developed as OpenXAI Kit and draws on ideas from FraudSenseXAI. It is not related to the OpenXAI research project.
+OpenAssure Enterprise is a separate commercial package for teams. It has not yet been released.
+The open-source library and Studio work independently of it.
+
+OpenAssure AI was previously developed as OpenXAI Kit and draws on ideas from FraudSenseXAI. It is not related to the OpenXAI research project.
 
 Copyright NOVTIA LTD. [MIT licence](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE), with a bundled part of LIME under [BSD-2-Clause](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE-LIME.txt).

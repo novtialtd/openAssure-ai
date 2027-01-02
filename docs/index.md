@@ -14,6 +14,10 @@ It describes how the model behaves. It does not prove what causes something in t
 Start with the [installation guide](installation.md) and the [Quick Start](quick_start.md).
 These pages cover OpenAssure AI {{ version }}. See the [changelog](https://github.com/novtialtd/openAssure-ai/blob/main/CHANGELOG.md) for what's changed.
 
+Want to help? [Find a first issue](https://github.com/novtialtd/openAssure-ai/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
+or explore the [roadmap](https://github.com/novtialtd/openAssure-ai/blob/main/ROADMAP.md).
+The [contributor guide](contributing.md) takes you from setup to your first pull request.
+
 ```{toctree}
 :maxdepth: 1
 :caption: Contents

@@ -1,4 +1,4 @@
-include README.md LICENSE LICENSE-LIME.txt CHANGELOG.md CONTRIBUTING.md SECURITY.md VALIDATION.md
+include README.md LICENSE LICENSE-LIME.txt CHANGELOG.md CONTRIBUTING.md CODE_OF_CONDUCT.md ROADMAP.md SECURITY.md VALIDATION.md
 include .gitignore .gitattributes tests/release_inventory.json
 recursive-include docs *.md *.rst *.png *.py *.css
 prune docs/pythonapi
