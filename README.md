@@ -14,7 +14,7 @@ You need Python 3.11 or later.
 python -m pip install "openassureai[shap]"
 ```
 
-The [installation guide](https://openassure-ai.readthedocs.io/en/latest/installation.html) also covers installing from source to try unreleased fixes.
+The [installation guide](https://openassure-ai.readthedocs.io/en/latest/installation.html) covers upgrades, optional features and installing from source.
 
 ## Use it
 

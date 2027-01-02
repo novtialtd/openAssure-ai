@@ -11,7 +11,8 @@
 
 It describes how the model behaves. It does not prove what causes something in the real world, that a decision is fair, or that it is legal.
 
-To begin, go to the [Quick Start](quick_start.md).
+Start with the [installation guide](installation.md) and the [Quick Start](quick_start.md).
+These pages cover OpenAssure AI {{ version }}. See the [changelog](https://github.com/novtialtd/openAssure-ai/blob/main/CHANGELOG.md) for what's changed.
 
 ```{toctree}
 :maxdepth: 1

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.2
 
 - Decision reports now carry the claim verdict, including any second detail needed to explain the decision. Reports skip unavailable views by default.
 - The stability check uses nearby observed numbers so a trial respects discrete values such as repayment terms.

@@ -12,10 +12,16 @@ same files that were checked to [PyPI](https://pypi.org/project/openassureai/).
 
 ## Each release
 
-1. Update the version in `pyproject.toml`, `VALIDATION.md` and `CHANGELOG.md`.
-2. Merge to `main` and wait for the checks to pass.
-3. Push the tag: `git tag v2.0.1 && git push origin v2.0.1`.
-4. Approve the `pypi` deployment on the workflow's page on GitHub.
+1. Update `pyproject.toml`, `VALIDATION.md`, `CHANGELOG.md` and the upgrade instructions in `docs/installation.md`.
+2. Merge to `main`, wait for the checks to pass and check out the tested commit.
+3. Tag that commit with the package version prefixed by `v`. For example, for 2.0.2 run
+   `git tag v2.0.2` followed by `git push origin v2.0.2`.
+4. Approve the `pypi` deployment on the Release workflow's page if GitHub requests it.
+5. In a fresh virtual environment outside the checkout, install the exact version from PyPI.
+   Run `python -m pip check` and the [Quick Start](quick_start.md). For the full package check,
+   install the `studio` and `shap` extras and `httpx>=0.27,<1`, then run
+   `python -I /path/to/tools/verify_package.py 2.0.2` with the release version.
+6. Create a GitHub release from the existing tag and link to the PyPI package and validation record.
 
 PyPI never accepts the same version twice, even after it is deleted. To withdraw a bad release,
 yank it on PyPI and publish a new version.
