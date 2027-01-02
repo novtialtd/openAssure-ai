@@ -4,6 +4,8 @@ An audit asks whether the details an explanation ranks first really matter more 
 
 ## Audit one explanation
 
+Run the [first two Quick Start cells](quick_start.md#train-a-model) to train the model and create the applicants for this audit.
+
 ```{run}
 from openassureai import AuditConfig, SklearnAdapter, audit_ranking, shap_explain, tabular_ranking_case
 

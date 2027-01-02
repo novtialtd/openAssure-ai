@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/novtialtd/openAssure-ai/security/advisories/new
+    about: Send a suspected security problem directly to the maintainers. Public issues are visible to everyone.
+  - name: Find a first contribution
+    url: https://github.com/novtialtd/openAssure-ai/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22
+    about: Choose a small task with acceptance criteria and instructions for checking your change.

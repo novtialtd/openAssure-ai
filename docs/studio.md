@@ -1,7 +1,7 @@
 # Set up Studio
 
-Studio runs on your computer for one user. [Reports and Studio](reports_and_studio.md) shows its main path: a list
-of decisions, a page for each one and a report. This page covers the settings.
+Studio runs on your computer for one user. [Open Studio](reports_and_studio.md#open-studio)
+shows how to launch it from a local terminal and review a list of decisions. This page covers the settings.
 
 ## The list of decisions
 
@@ -14,23 +14,26 @@ Without `decisions`, Studio opens on **More tools**.
 ## More tools
 
 These pages compare versions, rank details over many cases, measure how well an explanation follows the model and
-compare groups. With `decisions` alone, they use the same model. To add others, or to choose the settings, register the models:
+compare groups. With `decisions` alone, they use the same model. You can also register models with your own settings.
+
+In [review_loans.py](reports_and_studio.md#use-the-quick-start-applicants), keep the line that creates
+`decisions` and replace the final `serve_studio(...)` call with the following code. This registers
+the loan model for **More tools** and saves work in a local file.
 
 ```python
-from openassureai import SklearnAdapter
 from openassureai.binding import TabularBinding
-from openassureai.studio import serve_studio
 
-model = TabularBinding(
-    "credit-risk", "v1", SklearnAdapter(fitted_classifier), background_rows,
-    targets=[1],
+background_rows = past.sample(200, random_state=0)
+registered = TabularBinding(
+    "credit-risk", "v1", decisions.adapter, background_rows, targets=["missed"],
 )
-serve_studio([model], decisions=decisions, studio_path="studio.sqlite")
+serve_studio([registered], decisions=decisions, change=("loan_amount", "other_debts"),
+             studio_path="studio.sqlite")
 ```
 
-`background_rows` is a DataFrame of 1 to 200 past cases, and all of them are used. From a larger
-table, pick them at random with `table.sample(200, random_state=0)`, because the first rows of a
-sorted table would skew every explanation. Models with up to 8
+Run `python review_loans.py` again from the terminal. `background_rows` is a DataFrame of
+1 to 200 past cases, and all of them are used. Pick them at random from a larger table
+because the first rows of a sorted table would skew every explanation. Models with up to 8
 columns use the exact method. Larger ones, up to 100 columns, use SHAP, which needs
 the `shap` extra. To choose yourself, pass `methods`, for example
 `methods=("shap", "lime")`. LIME is for classifiers only. Pass `constraints` to enable
@@ -66,6 +69,8 @@ private folder. It holds up to 100 records of up to 512 KiB each.
 
 ## Safety
 
-`serve_studio` listens on 127.0.0.1 only and creates a new token at each start. There is one
-token and no accounts, so do not expose it to a network. Use OpenAssure Enterprise for
-several users. Group comparisons are descriptive and are not a fairness verdict.
+`serve_studio` listens on 127.0.0.1 only and creates a new token at each start by default.
+There is one token and no accounts. Keep the link private and do not expose Studio to a network.
+OpenAssure Enterprise, a separate package for teams, has not yet been released.
+
+Group comparisons are descriptive and are not a fairness verdict.

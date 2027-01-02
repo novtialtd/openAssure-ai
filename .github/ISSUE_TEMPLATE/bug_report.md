@@ -1,9 +1,11 @@
 ---
 name: Bug report
 about: Share a reproducible problem with the library, Studio or documentation
+labels: bug
 ---
 
-<!-- For suspected vulnerabilities, follow SECURITY.md. Use made-up data and remove private details from screenshots and reports. -->
+<!-- Report suspected vulnerabilities at https://github.com/novtialtd/openAssure-ai/security/advisories/new -->
+<!-- Use made-up data and remove private details from screenshots and reports. -->
 
 ### What did you expect?
 

@@ -2,6 +2,8 @@
 
 `case.report` suits most needs. `build_report` puts together results you already have, such as [measurements](assurance.md) and [alternatives](optimization.md), and can also save them as data.
 
+Run the [first two Quick Start cells](quick_start.md#train-a-model) to set up the loan model and sample data for this report.
+
 ```{run}
 :quiet:
 from openassureai import SklearnAdapter, build_report, narrative, shap_explain

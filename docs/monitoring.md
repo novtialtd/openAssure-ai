@@ -4,6 +4,8 @@ A new model version can be as accurate as the old one and still rely on differen
 
 ## Record explanations
 
+Start with the [first two Quick Start cells](quick_start.md#train-a-model). This example trains a second version of the loan model on the same applicants.
+
 A contract says what is being compared, so that explanations made in different ways are never mixed.
 
 ```{run}

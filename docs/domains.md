@@ -2,6 +2,8 @@
 
 A domain describes your columns, so that a report uses names people know. It never changes the numbers.
 
+Run the [first two Quick Start cells](quick_start.md#train-a-model) to create the model and applicants used below.
+
 ```{run}
 :quiet:
 from openassureai import (ConfigurableDomain, FeatureSemantics, SklearnAdapter, build_report, interpret,
