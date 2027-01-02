@@ -20,7 +20,8 @@ same files that were checked to [PyPI](https://pypi.org/project/openassureai/).
 5. In a fresh virtual environment outside the checkout, install the exact version from PyPI.
    Run `python -m pip check` and the [Quick Start](quick_start.md). For the full package check,
    install the `studio` and `shap` extras and `httpx>=0.27,<1`, then run
-   `python -I /path/to/tools/verify_package.py 2.0.2` with the release version.
+   `python -I -W error /path/to/tools/verify_package.py 2.0.2` with the release version.
+   This runs the check in isolation and treats warnings as errors, just as CI does.
 6. Create a GitHub release from the existing tag and link to the PyPI package and validation record.
 
 PyPI never accepts the same version twice, even after it is deleted. To withdraw a bad release,
