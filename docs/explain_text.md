@@ -66,7 +66,9 @@ The `captum` extra adds Integrated Gradients. That also gives you `second_opinio
 
 ## What our tests found
 
-We tested *Steady* on 800 texts from four public datasets, using simple models whose true main word can be worked out.
+The text API measures whether the leading word is **Steady**. See the [current word-count benchmark](check_a_reason.md#text-classifiers) for the rerun on short English texts.
+
+An earlier study tested *Steady* on 800 texts from four public datasets, using simple models whose true main word can be worked out.
 
 - Steady words were right 98.4% of the time (439 of 446). Always trusting the first word was right 82.4% of the time.
 - 56% of the texts were steady.

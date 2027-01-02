@@ -1,4 +1,4 @@
-"""Regression oracles for the RC12 numerical changes."""
+"""Regression checks for interaction values, LIME inputs and adapter state."""
 
 import numpy as np
 import pandas as pd

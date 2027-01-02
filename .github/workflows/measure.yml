@@ -1,0 +1,64 @@
+name: Explanation benchmarks
+on:
+  workflow_dispatch:
+  push:
+    branches: ['measure/**']
+    paths:
+      - tools/measure_say_it.py
+      - .github/workflows/measure.yml
+
+permissions:
+  contents: read
+
+env:
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install '.[shap]'
+      - name: Measure tables, networks with SHAP, and text
+        run: >-
+          python tools/measure_say_it.py --data data --half second --cases 120
+          --tests 123456 --part ${{ matrix.part }}/8 --out out/shap-${{ matrix.part }}.csv
+      - run: python -m pip install '.[captum]'
+      - name: Measure the same networks with Integrated Gradients
+        run: >-
+          python tools/measure_say_it.py --data data --half second --cases 120
+          --tests 45 --part ${{ matrix.part }}/8 --out out/ig-${{ matrix.part }}.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: measurements-${{ matrix.part }}
+          path: out/*.csv
+          if-no-files-found: error
+          retention-days: 7
+
+  summarize:
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install scikit-learn pandas
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: measurements-*
+          merge-multiple: true
+          path: out
+      - run: python tools/measure_say_it.py --summary out/shap-*.csv
+      - run: python tools/measure_say_it.py --summary out/ig-*.csv

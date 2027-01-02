@@ -56,7 +56,7 @@ def _owners(adapter, bg, x):
         moved = np.zeros(base.shape[1], dtype=bool)
         for values in (pd.concat([x[name]] * len(bg)), bg[name].iloc[::-1]):
             table = bg.copy()
-            # A whole-number column must be able to take a fraction, as when Shaky Reasons changes numbers by 5%.
+            # A case can have a fractional value even when the background has only whole numbers.
             kind = None if pd.api.types.is_numeric_dtype(bg[name].dtype) else bg[name].dtype
             table[name] = pd.Series(values.to_numpy(), index=bg.index, dtype=kind)
             moved |= (adapter.inputs(table) != base).any(axis=0)

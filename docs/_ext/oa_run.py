@@ -8,6 +8,7 @@ Options:
     quiet: Run the code but show only the code.
     brief: Leave out the note under a plot, for a group of plots that share it.
     needs: Run only where this package is installed. Its result is never shown.
+    verdict: Fail the build if a worked example gives a different verdict.
 """
 import ast
 import contextlib
@@ -79,7 +80,7 @@ def _html(printed, value, brief, root):
 class Run(Directive):
     has_content = True
     option_spec = {"part": directives.unchanged_required, "quiet": directives.flag, "brief": directives.flag,
-                   "needs": directives.unchanged_required}
+                   "needs": directives.unchanged_required, "verdict": directives.unchanged_required}
 
     def run(self):
         env = self.state.document.settings.env
@@ -92,6 +93,9 @@ class Run(Directive):
             printed, value = _run(code, f"{env.docname}, line {self.lineno}", env.docname)
         except Exception as error:
             raise self.error(f"This example does not run: {type(error).__name__}: {error}") from error
+        expected = self.options.get("verdict")
+        if expected and getattr(value, "verdict", None) != expected:
+            raise self.error(f"Expected verdict {expected!r}, got {getattr(value, 'verdict', None)!r}")
         shown = "" if needs or "quiet" in self.options else _html(printed, value, "brief" in self.options,
                                                                   "../" * env.docname.count("/"))
         return [block, nodes.raw("", shown, format="html")] if shown else [block]

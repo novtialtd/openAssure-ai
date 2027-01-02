@@ -105,3 +105,15 @@ def test_a_registered_model_uses_all_its_past_cases(method):
 def test_too_many_past_cases_for_a_registered_model_explains_what_to_do():
     with pytest.raises(ValueError, match="sample"):
         TabularBinding("line", "v1", Line(), past(201), targets=[1])
+
+
+@pytest.mark.parametrize("count", [201, 2000])
+def test_validation_reference_includes_every_row(count):
+    from tools.measure_say_it import reference_pushes
+
+    x = past(count)
+    row = x.iloc[[0]]
+    values, used = reference_pushes(Line(), x, row, 1)
+    assert used == count
+    expected = WEIGHTS * (row.iloc[0] - x.mean())
+    np.testing.assert_allclose(values, expected, atol=1e-12)

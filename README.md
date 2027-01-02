@@ -1,8 +1,8 @@
 # OpenAssure AI
 
-An open-source Python library that shows why a model made a decision, and whether you can stand behind that reason.
+OpenAssure AI is an open-source Python library for explaining model decisions. It checks whether the main reason stays the same across repeated explanations, how much it moves the score, and whether it depends on another feature.
 
-SHAP and LIME give you reasons. OpenAssure uses them too, then checks whether the main reason holds up before you give it to anyone.
+[Quick Start](https://openassure-ai.readthedocs.io/en/latest/quick_start.html) · [Documentation](https://openassure-ai.readthedocs.io/) · [Validation](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md) · [Contributing](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md)
 
 ![Studio showing why a made-up applicant was declined, and that income must not be given as the only reason](https://raw.githubusercontent.com/novtialtd/openAssure-ai/main/docs/images/studio.png)
 
@@ -11,12 +11,12 @@ SHAP and LIME give you reasons. OpenAssure uses them too, then checks whether th
 You need Python 3.11 or later.
 
 ```bash
-pip install "openassureai[shap]"
+python -m pip install "openassureai[shap]"
 ```
 
 ## Use it
 
-Give it your fitted classifier, a table of past cases, and one row to explain:
+Give it your fitted classifier, a table of past cases, and one row to explain.
 
 ```python
 from openassureai import explore
@@ -72,10 +72,14 @@ Read it at [openassure-ai.readthedocs.io](https://openassure-ai.readthedocs.io).
 ## What it does not do
 
 - It describes how the model behaves. It does not prove what causes something in the real world, that a decision is fair, or that it is legal.
-- “Say it” is not always right. In our tests on real customers it was right 96% to 100% of the time, depending on the kind of model. [See the results](https://openassure-ai.readthedocs.io/en/latest/check_a_reason.html#what-our-tests-found).
+- A “Say it” verdict can still be wrong. Some tests use a known answer. Others measure agreement with a second calculation. [See what each test measures](https://openassure-ai.readthedocs.io/en/latest/check_a_reason.html#what-our-tests-found).
 - It does not explain chat models such as ChatGPT or Claude.
 - CatBoost has not been tested.
 - LightGBM up to 4.7.0 has a security problem with no fix yet ([CVE-2026-92786](https://nvd.nist.gov/vuln/detail/CVE-2026-92786)). Only load LightGBM model files you trust. OpenAssure does not install LightGBM.
+
+## Contributing
+
+You can help by improving an example, reporting a model that behaves unexpectedly, or fixing an issue. The [contributor guide](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md) maps the repository and walks you through your first test. Use made-up data when [reporting a bug](https://github.com/novtialtd/openAssure-ai/issues/new/choose). For security issues, follow the [private reporting instructions](https://github.com/novtialtd/openAssure-ai/blob/main/SECURITY.md).
 
 ## About
 
@@ -83,4 +87,4 @@ OpenAssure Enterprise, a separate commercial package that is not yet released, a
 
 It was previously developed as OpenXAI Kit and draws on ideas from FraudSenseXAI. It is not related to the OpenXAI research project.
 
-Copyright NOVTIA LTD. [MIT licence](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE), with a bundled part of LIME under [BSD-2-Clause](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE-LIME.txt). See [what was tested](https://github.com/novtialtd/openAssure-ai/blob/main/VALIDATION.md), [how to contribute](https://github.com/novtialtd/openAssure-ai/blob/main/CONTRIBUTING.md) and [how to report a security problem](https://github.com/novtialtd/openAssure-ai/blob/main/SECURITY.md).
+Copyright NOVTIA LTD. [MIT licence](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE), with a bundled part of LIME under [BSD-2-Clause](https://github.com/novtialtd/openAssure-ai/blob/main/LICENSE-LIME.txt).

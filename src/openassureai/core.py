@@ -1,5 +1,6 @@
 """Framework-independent, probability-targeted explanation primitives."""
 import threading
+from copy import copy
 from dataclasses import dataclass, field
 from typing import Any, Callable
 import numpy as np
@@ -34,19 +35,52 @@ def _probabilities(values,x,classes):
     return p
 
 
+def _classwise_estimator(model):
+    """Request class scores without changing the caller's fitted classifier."""
+    from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
+    from sklearn.pipeline import Pipeline
+    from sklearn.svm import NuSVC, SVC
+
+    if isinstance(model, (GridSearchCV, RandomizedSearchCV)):
+        return _classwise_estimator(model.best_estimator_)
+    if isinstance(model, Pipeline):
+        name, final = model.steps[-1]
+        scorer = _classwise_estimator(final)
+        if scorer is final:
+            return model
+        pipeline = copy(model)
+        pipeline.steps = [*model.steps[:-1], (name, scorer)]
+        return pipeline
+    if getattr(model, "decision_function_shape", None) != "ovo":
+        return model
+    if not isinstance(model, (SVC, NuSVC)):
+        raise ValueError("Pairwise decision scores require a classifier with predict_proba or one score per class")
+    # With three classes there are also three pairs, so shape checks alone
+    # cannot tell a pairwise margin from a class score.
+    scorer = copy(model)
+    scorer.decision_function_shape = "ovr"
+    return scorer
+
+
 class SklearnAdapter:
-    """Wraps a fitted classifier that has ``predict_proba`` or ``decision_function``."""
+    """Wrap a fitted classifier, using its probabilities when available.
+
+    Otherwise, normalize binary or per-class decision scores with a sigmoid
+    or softmax. These scores are uncalibrated. Multiclass SVC and NuSVC
+    use their one-vs-rest scores even when configured for pairwise output.
+    """
 
     def __init__(self, model):
         self.model = model
         self.classes = list(getattr(model, "classes_", []))
 
     def predict_proba(self, x):
-        """The chance of each answer, one row per case."""
+        """Return probabilities or normalized decision scores, one row per case."""
         if hasattr(self.model, "predict_proba"):
             return _probabilities(self.model.predict_proba(x),x,self.classes)
         if hasattr(self.model, "decision_function"):
-            z = np.asarray(self.model.decision_function(x), dtype=float)
+            scorer = _classwise_estimator(self.model) if len(self.classes) > 2 else self.model
+            z = np.asarray(scorer.decision_function(x), dtype=float)
             if z.ndim not in (1,2) or not np.isfinite(z).all() or (z.ndim==2 and not z.shape[1]):
                 raise ValueError("Invalid decision scores")
             if z.ndim == 1:

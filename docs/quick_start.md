@@ -1,6 +1,6 @@
 # Quick Start
 
-This page trains a small loan model on made-up applicants and explains one decision. You can copy each part into a notebook.
+This page trains a small loan model on made-up applicants and explains one decision. Follow the [installation guide](installation.md) for the SHAP extra, then run each part in the same notebook.
 
 ## Train a model
 
@@ -31,10 +31,11 @@ Point at a bar, or tap it, and it explains itself. For the other plots, see [Plo
 ## Check the reason before you give it
 
 ```{run}
+:verdict: too_close
 case.check_claim()
 ```
 
-The answer is one of four: **Say it**, **Say it with care**, **Do not say it** or **Too close to call**. [Check a Reason](check_a_reason.md) shows an example of each.
+This case gives **Too close to call**. One of the trials crosses the decision threshold. A person should review the case before giving a reason. [Check a Reason](check_a_reason.md) shows all four possible verdicts.
 
 ## Share it
 

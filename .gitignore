@@ -8,9 +8,11 @@ venv/
 env/
 ENV/
 .python-version
+
 # Build and test artefacts
 build/
 dist/
+wheels/
 .pytest_cache/
 .hypothesis/
 .mypy_cache/
@@ -21,14 +23,20 @@ dist/
 .coverage.*
 coverage.xml
 htmlcov/
+
+# Built documentation
+site/
+docs/_build/
+docs/pythonapi/
+
 # Runtime storage, local config and secrets
 *.sqlite
-*.sqlite3
-*.db
+*.sqlite-journal
 *.sqlite-wal
 *.sqlite-shm
-*.db-wal
-*.db-shm
+*.sqlite3
+*.db
+*.db-*
 enterprise-data/
 config/
 .env
@@ -41,25 +49,19 @@ config/
 *.jks
 *.log
 secrets/
+
 # Editor / OS
 .vscode/
 .idea/
+.ipynb_checkpoints/
 .DS_Store
 Thumbs.db
+
 # Generated demo and test outputs
 demo_reports/
 verification-output/
+/finished/
+/report.html
+/short.html
 torch-install.json
 dependency-audit.json
-
-# Private Studio database files
-*.sqlite-journal
-*.sqlite-shm
-*.sqlite-wal
-*.db
-*.db-*
-wheels/
-# Built documentation
-site/
-docs/_build/
-docs/pythonapi/

@@ -20,7 +20,9 @@ The examples below use the applicants from the [Quick Start](quick_start.md).
 
 ## scikit-learn
 
-Any fitted classifier with `predict_proba` or `decision_function` works, including a pipeline. The [Quick Start](quick_start.md) is a full example.
+Use a fitted classifier or pipeline with `predict_proba`, as in the [Quick Start](quick_start.md). If the decision threshold represents a probability, use a model whose probabilities you have checked or calibrated.
+
+When only `decision_function` is available, OpenAssure applies a sigmoid to a binary score or softmax to one score per class. The resulting scores are uncalibrated. For multiclass `SVC` and `NuSVC`, OpenAssure requests one-vs-rest scores even when the model is configured for one-vs-one comparisons. Other classifiers that return pairwise margins need an adapter that provides class probabilities.
 
 ## XGBoost
 

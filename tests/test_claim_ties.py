@@ -99,12 +99,30 @@ def test_numeric_changes_follow_the_feature_after_reordering():
             p = .1 + .3 * x["a"] + .3 * x["b"]
             return np.column_stack((1 - p, p))
 
-    past = pd.DataFrame({"a": np.zeros(20), "b": np.zeros(20)})
+    # Both columns offer nearby alternatives, with equal contributions at the input.
+    past = pd.DataFrame({f: np.linspace(.8, 1.2, 21) for f in ("a", "b")})
     cases = [explore(Numeric(), x, {"a": 1., "b": 1.}, target=1, limit=.5)
              for x in (past, past.iloc[:, ::-1])]
     a, b = [case.shaky_reasons(method="exact").data for case in cases]
     pd.testing.assert_frame_equal(a, b[a.columns])
     assert a.main_reason.isna().iloc[0] and a.main_reason.notna().any()
+
+
+def test_numeric_trials_respect_known_terms_counts_and_flags():
+    class Loan:
+        classes = [0, 1]
+
+        def predict_proba(self, frame):
+            assert frame.term.isin([12., 24., 36., 48., 60.]).all()
+            assert frame.late.isin([0, 1, 2, 3]).all()
+            assert frame.flag.isin([0, 1]).all()
+            p = frame.term / 100 + frame.late / 100 + frame.flag / 10
+            return np.column_stack([1 - p, p])
+
+    past = pd.DataFrame({"term": [12., 24., 36., 60.], "late": [0, 1, 2, 3], "flag": [0, 1, 0, 1]})
+    case = explore(Loan(), past, {"term": 48., "late": 3, "flag": 1}, target=1, limit=.6)
+    rows = case.shaky_reasons(method="exact").data
+    np.testing.assert_allclose(rows.chance, .61)
 
 
 @pytest.mark.parametrize("tied", [10, 20])
@@ -132,14 +150,20 @@ class Together:
         return np.column_stack((1 - p, p))
 
 
-def test_two_details_that_need_each_other_are_named_together():
+def test_two_details_that_need_each_other_are_named_together(tmp_path):
     rng = np.random.default_rng(0)
     past = pd.DataFrame({"debt": rng.integers(0, 9, 600), "late": rng.integers(0, 12, 600), "common": rng.integers(6, 30, 600)})
     row = {"debt": 9, "late": 9, "common": 20}
-    both = explore(Together("debt", "late"), past, row, target=1, limit=.5).check_claim()
+    case = explore(Together("debt", "late"), past, row, target=1, limit=.5)
+    both = case.check_claim()
     assert both.checks["comes_first"] and both.checks["drives_score"] and not both.checks["counts_alone"]
     assert both.verdict == "care" and both._lead.count("Debt") == both._lead.count("Late") == 1
     assert "Does it count on its own?" in both._repr_html_() and "Without both" in both._repr_html_()
+    for views in (None, ["why"], ["check_claim"]):
+        page = case.report(tmp_path / "joint.html", views).read_text(encoding="utf-8")
+        assert "Say it with care" in page and both._lead in page
+        assert "The main reason was" not in page
+        assert ("Without both" in page) == (views != ["why"])
     # Nearly everyone has the second detail, so the first really is what sets this case apart.
     one = explore(Together("debt", "common"), past, row, target=1, limit=.5).check_claim()
     assert one.verdict == "say" and one.checks["counts_alone"] and "Without both" not in one._repr_html_()

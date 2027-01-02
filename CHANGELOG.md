@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Decision reports now carry the claim verdict, including any second detail needed to explain the decision. Reports skip unavailable views by default.
+- The stability check uses nearby observed numbers so a trial respects discrete values such as repayment terms.
+- Multiclass scikit-learn SVC and NuSVC explanations now use class scores when the estimator returns pairwise margins.
+- The validation script uses every row of the reference sample and records the counts. Text results measure the stability of the leading word.
+- The documentation build verifies all four worked verdicts. The contribution guide covers setup, the repository layout and the test inventory.
+
 ## 2.0.1
 
 - Fixed: `check_claim` could say “Say it” for one reason when the decision needed two details together. It now says “Say it with care” and names both. `view.together` has the numbers.
